@@ -8,7 +8,7 @@ const CH = {
 const $ = s => document.querySelector(s);
 let cur = "penguin";
 let log = JSON.parse(localStorage.getItem("misty_log") || "{}");
-let isSaved = Object.values(log).some(a => a && a.length > 0);
+let isSaved = false;
 Object.keys(CH).forEach(c => log[c] = log[c] || []);
 const save = () => {
   localStorage.setItem("misty_log", JSON.stringify(log));
@@ -16,9 +16,9 @@ const save = () => {
   $("#saveBtn").textContent = "✅ 已存檔";
 };
 $("#saveBtn").onclick = save;
-window.addEventListener("beforeunload", () => {
-  if (!isSaved) localStorage.removeItem("misty_log");
-});
+const clearIfUnsaved = () => { if (!isSaved) localStorage.removeItem("misty_log"); };
+window.addEventListener("beforeunload", clearIfUnsaved);
+window.addEventListener("pagehide", clearIfUnsaved);
 
 function tab(t) {
   document.querySelectorAll("section").forEach(s => s.classList.add("hide"));
