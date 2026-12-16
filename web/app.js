@@ -70,5 +70,5 @@ $("#go").onclick = async () => {
   const r = await post("/api/accuse", {suspect: $("#sus").value, reason: $("#why").value, transcripts: log});
   $("#verdict").textContent = r.verdict || r.error;
 };
-fetch("/api/info").then(r => r.json()).then(i => $("#eng").textContent = "目前引擎：" + (i.engine === "llm" ? "LLM（Gemini）" : "離線規則模式（設定 GEMINI_API_KEY 可切換 LLM）"));
+fetch("/api/info").then(r => r.json()).then(i => $("#eng").textContent = "目前引擎：" + (i.engine === "llm" ? "LLM（Groq）" : "離線規則模式（設定 GROQ_API_KEY 可切換 LLM）"));
 renderChat(); tab("map");
