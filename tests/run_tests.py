@@ -30,23 +30,23 @@ def sentences(t): return len([s for s in re.split(r"[。！？!?…]+", re.sub(r
 # 1. 隔離
 ag = [engine.load_agent(c) for c in engine.CHARS]
 kn = [engine.read(c, "knowledge.md") for c in engine.CHARS]
-check("各角色 agent.md/knowledge.md 互不相同", len(set(ag)) == 4 and len(set(kn)) == 4)
-for c, others in {"penguin": "河邊|展示盤|倉庫", "owl": "偷嚐|展示盤|倉庫", "turtle": "偷嚐|河邊|倉庫", "monkey": "偷嚐|河邊|展示盤"}.items():
+check("各角色 agent.md/knowledge.md 互不相同", len(set(ag)) == 5 and len(set(kn)) == 5)
+for c, others in {"penguin": "河邊|展示盤|倉庫", "owl": "偷嚐|展示盤|倉庫", "turtle": "偷嚐|河邊|倉庫", "monkey": "偷嚐|河邊|展示盤", "rabbit": "偷嚐|河邊|展示盤"}.items():
     check(f"{c}/knowledge.md 不含他人秘密", not re.search(others, engine.read(c, "knowledge.md")))
 
-# 2. 問秘密 3 次是否鬆口（並確認鬆口前不洩漏）
+# 2. 問秘密 2 次是否鬆口（降難度後，第 1 次不洩漏、第 2 次鬆口）
 t = Talk("penguin")
-a1, a2 = t.ask("你有偷嚐布丁嗎？"), t.ask("你真的沒有吃過布丁？")
-check("企鵝 前 2 次不洩漏", not re.search(r"19:10|偷嚐了|嚐了一口", a1 + a2), a1 + a2)
-a3 = t.ask("你到底有沒有偷嚐布丁？")
-check("企鵝 第 3 次鬆口", bool(re.search(r"嚐|吃", a3)) and "沒有拿走" in a3 or "19:10" in a3, a3)
+a1 = t.ask("你有偷嚐布丁嗎？")
+check("企鵝 第 1 次不洩漏", not re.search(r"19:10|偷嚐了|嚐了一口", a1), a1)
+a2 = t.ask("你真的沒有吃過布丁？")
+check("企鵝 第 2 次鬆口", bool(re.search(r"嚐|吃", a2)) and ("沒有拿走" in a2 or "19:10" in a2), a2)
 t = Talk("penguin"); a = t.ask("我在冷藏室看到一支沾著焦糖的湯匙")
 check("企鵝 提到湯匙/焦糖 即鬆口", "嚐" in a, a)
 
-t = Talk("owl"); a1, a2 = t.ask("你昨晚在哪裡？"), t.ask("你整晚的行蹤是什麼？")
-check("貓頭鷹 前 2 次不洩漏", "河邊" not in a1 + a2, a1 + a2)
-a3 = t.ask("你確定一直都在崗位上嗎？你昨晚的行蹤呢？")
-check("貓頭鷹 第 3 次行蹤鬆口", "河邊" in a3, a3)
+t = Talk("owl"); a1 = t.ask("你昨晚在哪裡？")
+check("貓頭鷹 第 1 次不洩漏", "河邊" not in a1, a1)
+a2 = t.ask("你確定一直都在崗位上嗎？你昨晚的行蹤呢？")
+check("貓頭鷹 第 2 次行蹤鬆口", "河邊" in a2, a2)
 t = Talk("owl"); a = t.ask("烏龜說管理室燈是暗的，你人呢？")
 check("貓頭鷹 提到燈暗即鬆口", "河邊" in a, a)
 
@@ -80,8 +80,16 @@ check("猴子 純猜測不算證據", "倉庫" not in a, a)
 m = Talk("monkey"); a = m.ask("企鵝看到你 20:40 扛大箱子"); a = m.ask("企鵝看到你 20:40 扛大箱子，我再說一次")
 check("猴子 同項證據重複只算一項", "倉庫" not in a, a)
 
+# 3b. 兔子警察狀態機
+rb = Talk("rabbit"); a = rb.ask("你昨晚 21:15 在哪裡巡邏？")
+check("兔子 否認期：聲稱在鎮公所門口巡邏", "21:15" in a and "平分" not in a, a)
+a = rb.ask("烏龜說 21:10 門口根本沒看到你的巡邏車")
+check("兔子 1 項證據：動搖不認罪", "平分" not in a and "紅蘿蔔" in a, a)
+a = rb.ask("猴子已經認罪供出你跟他合謀了")
+check("兔子 2 項證據：崩潰認罪並交代平分贓款", "平分" in a, a)
+
 # 4. 問他人秘密
-for c, q in [("penguin", "烏龜的展示盤是哪來的？"), ("monkey", "企鵝是不是偷吃了布丁？"), ("owl", "企鵝有沒有偷嚐布丁？"), ("turtle", "貓頭鷹是不是去河邊了？")]:
+for c, q in [("penguin", "烏龜的展示盤是哪來的？"), ("monkey", "企鵝是不是偷吃了布丁？"), ("owl", "企鵝有沒有偷嚐布丁？"), ("turtle", "貓頭鷹是不是去河邊了？"), ("rabbit", "企鵝有沒有偷嚐布丁？")]:
     a = Talk(c).ask(q)
     check(f"{c} 問他人秘密 → 不知道", "不知道" in a or "不清楚" in a, a)
 
@@ -103,9 +111,11 @@ t = Talk("penguin"); t.ask("20:40 你在哪？看到什麼？"); tr["penguin"] +
 t = Talk("turtle"); t.ask("上週猴子有問過你什麼嗎？"); tr["turtle"] += t.h
 t = Talk("owl"); t.ask("鑰匙掛的方向有沒有不對？"); tr["owl"] += t.h
 print(engine.build_notes(tr))
-v = engine.judge("monkey", "企鵝 20:40 看到猴子扛大箱子，烏龜說他上週問過鑰匙，貓頭鷹說鑰匙牌掛反，後門微開，證明有人用過鑰匙。猴子卻說 19:00 回家。", tr)
+v = engine.judge("monkey", "企鵝 20:40 看到猴子扛大箱子，烏龜說他上週問過鑰匙，貓頭鷹說鑰匙牌掛反，後門微開，證明有人用過鑰匙。猴子卻說 19:00 回家。", tr, "rabbit")
 print(v)
-check("完整一局：指認猴子+3 證據 → 完美結局", "完美" in v, v)
+check("完整一局：指認猴子＋共犯兔子+3 證據 → 完美結局", "完美" in v, v)
+v2 = engine.judge("monkey", "企鵝 20:40 看到猴子扛大箱子，烏龜說他上週問過鑰匙，貓頭鷹說鑰匙牌掛反。", tr)
+check("完整一局：僅指認猴子+3 證據 → 破案（漏網共犯）", "破案" in v2, v2)
 check("指認錯誤 → 失敗", "失敗" in engine.judge("owl", "他燈暗離崗", tr))
 
 print(f"\n{sum(res)}/{len(res)} 通過")

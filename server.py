@@ -56,7 +56,7 @@ class H(BaseHTTPRequestHandler):
             elif self.path == "/api/notes":
                 r = {"notes": engine.build_notes(d.get("transcripts", {}))}
             elif self.path == "/api/accuse":
-                r = {"verdict": engine.judge(d["suspect"], d.get("reason", ""), d.get("transcripts", {}))}
+                r = {"verdict": engine.judge(d["suspect"], d.get("reason", ""), d.get("transcripts", {}), d.get("accomplice", ""))}
             else:
                 return self.send(404, "{}")
             self.send(200, json.dumps(r, ensure_ascii=False))

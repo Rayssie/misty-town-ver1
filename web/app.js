@@ -1,8 +1,9 @@
 const CH = {
-  penguin: {n: "企鵝糕點師", e: "🐧", x: "12%", y: "12%", hi: "（抖了抖）哎呀哎呀，偵探你好！"},
-  owl: {n: "貓頭鷹管理員", e: "🦉", x: "70%", y: "10%", hi: "……嗯。有事嗎。"},
-  monkey: {n: "猴子送貨員", e: "🐵", x: "15%", y: "68%", hi: "（拍胸脯）嘿！偵探！相信我啦，我什麼都不知道！"},
-  turtle: {n: "烏龜鎮長", e: "🐢", x: "68%", y: "68%", hi: "容我慢慢說……歡迎來到迷霧鎮。"},
+  penguin: {n: "企鵝糕點師", e: "🐧", x: "10%", y: "12%", hi: "（抖了抖）哎呀哎呀，偵探你好！"},
+  owl: {n: "貓頭鷹管理員", e: "🦉", x: "72%", y: "10%", hi: "……嗯。有事嗎。"},
+  monkey: {n: "猴子送貨員", e: "🐵", x: "12%", y: "68%", hi: "（拍胸脯）嘿！偵探！相信我啦，我什麼都不知道！"},
+  turtle: {n: "烏龜鎮長", e: "🐢", x: "72%", y: "68%", hi: "容我慢慢說……歡迎來到迷霧鎮，偵探快幫我們找回布丁吧！"},
+  rabbit: {n: "兔子警察", e: "🐰", x: "42%", y: "68%", hi: "（喀滋咬一口紅蘿蔔）哈囉偵探！交給我包準沒事啦！"},
 };
 const $ = s => document.querySelector(s);
 let cur = "penguin";
@@ -24,7 +25,8 @@ for (const [k, c] of Object.entries(CH)) {
   d.innerHTML = `<span class="em">${c.e}</span><span class="n">${c.n}</span>`;
   d.onclick = () => { cur = k; renderChat(); tab("chat"); };
   map.appendChild(d);
-  const o = document.createElement("option"); o.value = k; o.textContent = c.e + " " + c.n; $("#sus").appendChild(o);
+  const o = document.createElement("option"); o.value = k; o.textContent = "主謀：" + c.e + " " + c.n; $("#sus").appendChild(o);
+  const o2 = document.createElement("option"); o2.value = k; o2.textContent = "共犯：" + c.e + " " + c.n; $("#accom").appendChild(o2);
 }
 
 function renderWho() {
@@ -56,7 +58,7 @@ async function send() {
   const r = await post("/api/chat", {char: cur, message: q, history: log[cur]});
   const text = r.reply || ("（錯誤）" + r.error);
   add("char", text);
-  log[cur].push({role: "user", text: q}, {role: "char", text}); save();
+  log[cur].push({role: "user", text: q}, {role: "char", text, dst: r.dst || []}); save();
   $("#dbg").textContent = "引擎：" + r.engine + "｜狀態：" + JSON.stringify(r.state) + "｜檢索：" + (r.retrieved || []).join(" / ");
   $("#spot-" + cur).classList.add("done");
 }
@@ -67,7 +69,7 @@ $("#vA").onclick = () => view("agent"); $("#vK").onclick = () => view("knowledge
 $("#mkn").onclick = async () => { $("#notes").textContent = "整理中…"; $("#notes").textContent = (await post("/api/notes", {transcripts: log})).notes; };
 $("#go").onclick = async () => {
   $("#verdict").textContent = "審判中…";
-  const r = await post("/api/accuse", {suspect: $("#sus").value, reason: $("#why").value, transcripts: log});
+  const r = await post("/api/accuse", {suspect: $("#sus").value, accomplice: $("#accom").value, reason: $("#why").value, transcripts: log});
   $("#verdict").textContent = r.verdict || r.error;
 };
 fetch("/api/info").then(r => r.json()).then(i => $("#eng").textContent = "目前引擎：" + (i.engine === "llm" ? "LLM（Groq）" : "離線規則模式（設定 GROQ_API_KEY 可切換 LLM）"));

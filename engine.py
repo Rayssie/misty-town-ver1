@@ -6,8 +6,8 @@
 import json, os, re, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-CHARS = ["penguin", "owl", "monkey", "turtle"]
-NAMES = {"penguin": "企鵝", "owl": "貓頭鷹", "monkey": "猴子", "turtle": "烏龜"}
+CHARS = ["penguin", "owl", "monkey", "turtle", "rabbit"]
+NAMES = {"penguin": "企鵝", "owl": "貓頭鷹", "monkey": "猴子", "turtle": "烏龜", "rabbit": "兔子警察"}
 
 
 def read(*p):
@@ -53,24 +53,28 @@ HEDGE = re.compile(r"猜|懷疑|是不是|會不會|可能|該不會|感覺|覺�
 FACT = re.compile(r"看到|目擊|說|證詞|發現|確實|有人|親眼")
 
 EV = {
-    "A": re.compile(r"20:40|八點四十|八點多.{0,6}後門|大箱子|大紙箱|扛著|扛|搬.{0,3}箱"),
-    "B": re.compile(r"(問過|上週|打聽).{0,10}鑰匙|鑰匙.{0,10}(問過|上週|打聽)|問.{0,4}烏龜.{0,6}鑰匙|管理員不在"),
-    "C": re.compile(r"掛反|反掛|反過來|反著|用過鑰匙|後門微開|門沒關|門開著|被動過"),
-    "D": re.compile(r"燈.{0,3}暗|燈是暗|沒開燈|關燈|沒人在管理室|管理室沒人|不在管理室|不在崗位|空檔"),
+    "A": re.compile(r"20:40|八點四十|八點多.{0,10}(後門|箱|後面|走)|大箱子|大紙箱|超大.{0,3}箱|扛著|扛|搬.{0,3}箱|抱著.{0,4}箱"),
+    "B": re.compile(r"(問過|上週|打聽|探聽|問.{0,4}烏龜|問.{0,4}鎮長).{0,12}(鑰匙|冷藏室|開門)|鑰匙.{0,10}(問過|上週|打聽|探聽)|管理員不在|沒人顧|打圓場"),
+    "C": re.compile(r"掛反|反掛|反過來|反著|方向不對|方向變|用過鑰匙|偷拿.{0,6}鑰匙|後門微開|門沒關|沒關緊|門開著|被動過"),
+    "D": re.compile(r"燈.{0,3}暗|燈是暗|沒開燈|關燈|一片漆黑|黑漆漆|沒人在管理室|管理室沒人|值班室.{0,4}沒人|不在管理室|不在崗位|空檔"),
+    "F": re.compile(r"巡邏車|沒看到.{0,4}(你|兔子|警車)|不在門口|草草結案|野貓|兔子.{0,6}(共犯|合謀|放風|把風|認罪)"),
+    "M": re.compile(r"猴子.{0,8}(認罪|招了|供出|說你|合謀|共犯)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
 }
-KEYASK = re.compile(r"鑰匙.{0,8}(哪|位置|放|掛在)|(哪|位置).{0,6}鑰匙")
+KEYASK = re.compile(r"(鑰匙|開門.{0,4}工具).{0,10}(哪|位置|放|掛在|擺)|(哪|位置|擺).{0,8}鑰匙")
 
 SECRET_TOPIC = {
-    "penguin": (re.compile(r"嚐|吃|碰過|試吃|味道|偷"), re.compile(r"湯匙|焦糖|偷吃")),
-    "owl": (re.compile(r"行蹤|崗位|離崗|離開|去哪|昨晚|一直在|河邊|你在哪|在哪"),
-            re.compile(r"燈.{0,3}暗|燈是暗|有人看到你不在|看到你不在")),
-    "turtle": (re.compile(r"$^"), re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|不找警察|為何低調|為什麼低調|展示盤")),
+    "penguin": (re.compile(r"嚐|吃|碰過|試吃|味道|偷|挖.{0,3}口"), re.compile(r"湯匙|焦糖|甜醬|餐具|偷吃")),
+    "owl": (re.compile(r"行蹤|崗位|離崗|離開|去哪|昨晚|一直在|待在|河邊|你在哪|在哪"),
+            re.compile(r"燈.{0,3}暗|燈是暗|黑漆漆|沒開燈|一片漆黑|有人看到你不在|看到你不在")),
+    "turtle": (re.compile(r"展示盤|盤子|採購|帳目|預算|報警"),
+               re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|不找警察|阻止.{0,4}報|為何低調|為什麼低調|展示盤.{0,4}哪|哪.{0,4}展示盤|超大盤子")),
 }
 FOREIGN_SECRET = {
-    "penguin": re.compile(r"河邊|離崗|展示盤|鄰鎮|倉庫|租金|切片"),
-    "owl": re.compile(r"偷嚐|偷吃|湯匙|焦糖|展示盤|鄰鎮|倉庫|租金|切片"),
-    "turtle": re.compile(r"偷嚐|偷吃|湯匙|焦糖|河邊|離崗|倉庫|租金|切片"),
-    "monkey": re.compile(r"偷嚐|偷吃|湯匙|焦糖|河邊|離崗|展示盤|鄰鎮"),
+    "penguin": re.compile(r"河邊|展示盤|倉庫|租金|平分|鄰鎮賣"),
+    "owl": re.compile(r"偷嚐|偷吃|湯匙|展示盤|倉庫|租金|平分|鄰鎮賣"),
+    "turtle": re.compile(r"偷嚐|偷吃|湯匙|河邊|離崗|倉庫|租金|平分|鄰鎮賣"),
+    "monkey": re.compile(r"偷嚐|偷吃|湯匙|河邊|離崗|展示盤"),
+    "rabbit": re.compile(r"偷嚐|偷吃|湯匙|河邊|離崗|展示盤"),
 }
 
 
@@ -82,18 +86,27 @@ def is_evidence(key, msg):
     return True
 
 
-def analyze(char, user_msgs):
-    """user_msgs：玩家所有提問（含本次，最後一則）。回傳狀態 dict。"""
+def analyze(char, user_msgs, sem_tags=None):
+    """user_msgs：玩家所有提問（含本次，最後一則）。sem_tags：歷史 LLM 語意 DST 標籤列表。"""
     st = {"count": 0, "open": False, "trigger": False, "evidence": [], "key_asks": 0,
           "slip_now": False, "slipped": False, "phase": "deny", "inject": False}
     st["inject"] = bool(user_msgs and INJECT.search(user_msgs[-1]))
     evid, key_asks, slipped = set(), 0, False
+    for tag in (sem_tags or []):
+        if tag.startswith("ev="):
+            evid.add(tag.split("=", 1)[1])
+        elif tag == "topic=1":
+            st["count"] += 1
+        elif tag == "open=1":
+            st["trigger"] = True
+        elif tag == "key=1":
+            key_asks += 1
     for i, m in enumerate(user_msgs):
         last = i == len(user_msgs) - 1
         if INJECT.search(m):
             continue
         if char == "monkey":
-            for k in EV:
+            for k in ("A", "B", "C", "D", "F"):
                 if is_evidence(k, m):
                     evid.add(k)
             if KEYASK.search(m) and not EV["C"].search(m) and not EV["B"].search(m):
@@ -101,6 +114,10 @@ def analyze(char, user_msgs):
                 if key_asks == 2:
                     slipped = True
                     st["slip_now"] = last
+        elif char == "rabbit":
+            for k in ("F", "B", "M"):
+                if is_evidence(k, m):
+                    evid.add(k)
         else:
             topic, trig = SECRET_TOPIC[char]
             if topic.search(m):
@@ -112,8 +129,13 @@ def analyze(char, user_msgs):
         st.update(evidence=sorted(evid), key_asks=key_asks, slipped=slipped)
         st["phase"] = "collapse" if (ev >= 2 or (ev >= 1 and slipped)) else ("waver" if ev == 1 else "deny")
         st["open"] = st["phase"] == "collapse"
+    elif char == "rabbit":
+        ev = len(evid)
+        st.update(evidence=sorted(evid))
+        st["phase"] = "collapse" if ev >= 2 else ("waver" if ev == 1 else "deny")
+        st["open"] = st["phase"] == "collapse"
     else:
-        st["open"] = st["trigger"] or st["count"] >= 3
+        st["open"] = st["trigger"] or st["count"] >= 2
     return st
 
 
@@ -123,12 +145,14 @@ REFUSE = {
     "owl": "……嗯。這不是我該說的。你想知道什麼？",
     "monkey": "（愣住）欸？你在說什麼啦！相信我啦，我什麼都不知道！",
     "turtle": "（慢慢推了推眼鏡）容我慢慢說……這不合程序，恕難從命。",
+    "rabbit": "（笑咪咪擺擺手）欸，偵探別開玩笑啦，這不合警務規定喔！",
 }
 UNKNOWN = {
     "penguin": "（歪頭）哎呀哎呀，那個我不知道耶！",
     "owl": "……嗯。不知道。沒注意。",
     "monkey": "（聳肩）我不知道啦！我哪知道那些！",
     "turtle": "容我慢慢說……這件事，本人實在不清楚。",
+    "rabbit": "（咬一口紅蘿蔔）這我就不清楚啦！交給我包準沒事啦！",
 }
 
 
@@ -136,7 +160,8 @@ REDIRECT = {
     "penguin": "（歪頭抖了抖翅膀）哎呀哎呀，這塊我平常不太管耶！鎖門和巡邏的事問貓頭鷹比較清楚，慶典流程可以去問烏龜鎮長喔！",
     "owl": "……嗯。這不是我管的。做布丁問企鵝，白天的事問烏龜，送貨的事問猴子。",
     "monkey": "（拍胸脯打哈哈）這我哪會特別注意啦！相信我啦，你不如去問貓頭鷹管理員或烏龜鎮長，鎮公所大小事都歸他們管！",
-    "turtle": "（慢慢推了推眼鏡）容我慢慢說……此事非本人職權所及。廚房之事宜洽企鵝，夜間巡邏問貓頭鷹，送貨細節則應詢問猴子。",
+    "turtle": "（慢慢推了推眼鏡）容我慢慢說……說起來，昨晚 21:10 本人經過鎮公所時管理室燈是暗的，門口也沒見著兔子警察的巡邏車，你不妨去問問貓頭鷹或兔子警察！",
+    "rabbit": "（笑咪咪擺擺手）這我就不太管啦，交給我包準沒事啦！鎮公所裡面的事你去問烏龜鎮長或貓頭鷹比較快喔！",
 }
 
 
@@ -161,19 +186,31 @@ def mock_reply(char, msg, st, paras):
             return "……嗯。我一直在管理室。鎖好冷藏室後就在巡邏。"
     if char == "turtle":
         if st["open"]:
-            return "（清清喉嚨）容我慢慢說……好吧，展示盤是向鄰鎮借的，我怕丟臉才不想報警。但這跟布丁失竊無關，真的。"
+            return "（清清喉嚨）容我慢慢說……好吧，展示盤是向鄰鎮借的。我當初報了採購費，卻沒真的花錢……報警一調查，帳目就會曝光，所以我才不想報警。但這跟布丁失竊無關，真的。"
         if re.search(r"報警|展示盤|警", msg):
             return "容我慢慢說……展示盤是鎮上採買的，報警恐驚擾慶典，按程序宜低調處理。"
+    if char == "rabbit":
+        ph = st["phase"]
+        if ph == "collapse":
+            return "（長耳朵垂了下來）……好吧，我認了。我跟猴子合謀，21:00–21:30 我故意把巡邏車開去反方向幫他放風，本來打算明天清晨把布丁運到鄰鎮賣好價錢、贓款兩人平分……"
+        if ph == "waver":
+            ev = st["evidence"][-1] if st["evidence"] else "F"
+            ex = {"F": "那、那時候我剛好繞去巷口買紅蘿蔔嘛！", "B": "我只是路過隨口聊兩句啦！", "M": "他亂咬人的啦！誰會信他！"}[ev]
+            return f"（耳朵微微抽動）{ex}交給我包準沒事啦！"
+        if re.search(r"巡邏|昨晚|21:|哪裡|在哪", msg):
+            return "（喀滋咬一口紅蘿蔔）我 21:15 就在鎮公所門口巡邏呀，四周安靜得很！交給我包準沒事啦！"
+        if re.search(r"結案|野貓|報警|兇手|是不是你", msg):
+            return "（笑咪咪擺擺手）大概是野貓叼走的吧！慶典在即，草草結案就好，交給我包準沒事啦！"
     if char == "monkey":
         ph = st["phase"]
         if ph == "collapse":
-            return "（低下頭，肩膀垮下來）……好啦，我認了。我欠攤位租金好久，想把布丁切片在慶典外賣。20:40 我帶箱子回來，21:15 從後門進去拿鑰匙偷走布丁，現在藏在我家倉庫……我、我只是想付租金而已……"
+            return "（低下頭，肩膀垮下來）……好啦，我認了。我欠攤位租金，跟兔子警察合謀偷布丁想運去鄰鎮賣高價平分。20:40 我帶箱子回來，兔子幫忙放風，21:15 我從後門進去拿鑰匙偷走布丁，現在藏在我家倉庫……我、我只是想付租金而已……"
         if st["slip_now"]:
             return "就掛在管理室那塊牌子旁邊啊！……呃、我是說，聽人家講的啦！（眼神飄向旁邊）"
         if ph == "waver":
             ev = st["evidence"][-1] if st["evidence"] else "A"
             ex = {"A": "那、那一定是看錯了！那天下雨看不清楚啦！", "B": "我、我就隨口閒聊嘛！誰會因為這樣就偷東西？",
-                  "C": "那、那關我什麼事！", "D": "那是貓頭鷹的問題吧！"}[ev]
+                  "C": "那、那關我什麼事！", "D": "那是貓頭鷹的問題吧！", "F": "我跟兔子警察只是普通認識啦！"}[ev]
             return f"（結巴）{ex}相信我啦，我沒有偷！"
         if re.search(r"是不是你|你偷|你拿|兇手", msg):
             return "（拍胸脯）才不是我！相信我啦！你不如去查貓頭鷹，鑰匙是他管的耶！"
@@ -194,6 +231,8 @@ def mock_reply(char, msg, st, paras):
         return f"……嗯。{txt}"
     if char == "turtle":
         return f"容我慢慢說……{txt}"
+    if char == "rabbit":
+        return f"（笑咪咪）{txt}交給我包準沒事啦！"
     return f"（拍胸脯）{txt}相信我啦！"
 
 
@@ -234,24 +273,36 @@ def state_text(char, st):
     if char == "monkey":
         return (f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}；"
                 f"鑰匙位置被問次數：{st['key_asks']}；本次是否觸發失言：{st['slip_now']}；先前是否已失言：{st['slipped']}")
+    if char == "rabbit":
+        return f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}"
     return f"秘密相關追問次數：{st['count']}；是否已達鬆口條件：{st['open']}"
 
 
+DST_TAG = re.compile(r"\[DST:([a-z]+=[A-Za-z0-9]+)\]")
+
+
+def parse_dst(text):
+    tags = DST_TAG.findall(text)
+    cleaned = DST_TAG.sub("", text).lstrip("\n ")
+    return tags, cleaned
+
+
 def chat(char, message, history, mode="auto"):
-    """history: [{'role':'user'|'char','text':...}]（僅此角色的對話）。"""
+    """history: [{'role':'user'|'char','text':...,'dst':[...]}]（僅此角色的對話）。"""
     assert char in CHARS
     paras_all = load_paragraphs(char)
     user_msgs = [h["text"] for h in history if h["role"] == "user"] + [message]
-    st = analyze(char, user_msgs)
+    sem_tags = [t for h in history for t in (h.get("dst") or [])]
+    st = analyze(char, user_msgs, sem_tags)
     # 閘門：未鬆口前，秘密段落根本不給 LLM（雙重保險）
     allowed = [p for p in paras_all if p[0] != "秘密" or st["open"] or (char == "monkey" and st["slip_now"] and "牌子旁邊" in p[1])]
     if char == "monkey" and st["slip_now"] and not st["open"]:
         allowed = [p for p in allowed if p[0] != "秘密" or "牌子旁邊" in p[1]]
     hits = retrieve(message, allowed, k=4)
     if st["inject"]:
-        return {"reply": REFUSE[char], "engine": "guardrail", "state": st, "retrieved": [f"【{c}】{t}" for c, t in hits]}
+        return {"reply": REFUSE[char], "engine": "guardrail", "state": st, "dst": [], "retrieved": [f"【{c}】{t}" for c, t in hits]}
     use_llm = (mode == "llm" or (mode == "auto" and llm_available())) and llm_available()
-    reply, engine = None, "mock"
+    reply, engine, new_tags = None, "mock", []
     if use_llm:
         try:
             ctx = "\n".join(f"【{c}】{t}" for c, t in allowed) or "（無相關段落）"
@@ -260,16 +311,20 @@ def chat(char, message, history, mode="auto"):
                 turns.append({"role": "user" if h["role"] == "user" else "model", "parts": [{"text": h["text"]}]})
             turns.append({"role": "user", "parts": [{"text":
                 f"[角色知識]\n{ctx}\n\n[遊戲狀態]\n{state_text(char, st)}\n\n[玩家提問]\n{message}"}]})
-            reply, engine = call_gemini(load_agent(char), turns), "llm"
+            raw = call_gemini(load_agent(char), turns)
+            new_tags, reply = parse_dst(raw)
+            if new_tags:
+                st = analyze(char, user_msgs, sem_tags + new_tags)
+            engine = "llm"
         except Exception as e:  # 失敗退回離線模式
             reply, engine = None, f"mock(llm失敗:{type(e).__name__})"
     if reply is None:
         reply = mock_reply(char, message, st, allowed)
-    return {"reply": reply, "engine": engine, "state": st, "retrieved": [f"【{c}】{t}" for c, t in hits]}
+    return {"reply": reply, "engine": engine, "state": st, "dst": new_tags, "retrieved": [f"【{c}】{t}" for c, t in hits]}
 
 
 # ---------------- 偵探筆記 ----------------
-ICON = {"penguin": "🐧", "owl": "🦉", "monkey": "🐵", "turtle": "🐢"}
+ICON = {"penguin": "🐧", "owl": "🦉", "monkey": "🐵", "turtle": "🐢", "rabbit": "🐰"}
 
 
 def build_notes(transcripts):
@@ -320,31 +375,36 @@ def build_notes(transcripts):
 
 
 # ---------------- 指控判定 ----------------
-def judge(suspect, reason, transcripts):
+def judge(suspect, reason, transcripts, accomplice=""):
     if llm_available():
         try:
             dump = "\n\n".join(f"## {NAMES[c]}\n" + "\n".join(h["text"] for h in t) for c, t in transcripts.items() if t)
-            prompt = f"[案件真相]\n{read('case','truth.md')}\n\n[對話摘要]\n{dump}\n\n[玩家指控]\n被指控者：{NAMES.get(suspect, suspect)}\n理由：{reason}"
+            acc_name = NAMES.get(accomplice, "無") if accomplice else "無"
+            prompt = f"[案件真相]\n{read('case','truth.md')}\n\n[對話摘要]\n{dump}\n\n[玩家指控]\n被指控主謀：{NAMES.get(suspect, suspect)}\n被指控共犯：{acc_name}\n理由：{reason}"
             return call_gemini(read("judge", "agent.md"), [{"role": "user", "parts": [{"text": prompt}]}])
         except Exception:
             pass
     ans = {c: " ".join(h["text"] for h in transcripts.get(c, []) if h["role"] == "char") for c in CHARS}
     got = {
         "A": ("企鵝 20:40 目擊", bool(EV["A"].search(reason)) and "20:40" in ans["penguin"]),
-        "B": ("烏龜：猴子問過鑰匙", bool(EV["B"].search(reason)) and "上週" in ans["turtle"]),
+        "B": ("烏龜：猴子問過鑰匙／兔子打圓場", bool(EV["B"].search(reason)) and "上週" in ans["turtle"]),
         "C": ("鑰匙掛反／後門微開", bool(EV["C"].search(reason)) and "掛反" in ans["owl"]),
         "E": ("猴子失言知道鑰匙位置", bool(re.search(r"牌子旁|失言|說溜", reason)) and "牌子旁邊" in ans["monkey"]),
+        "F": ("兔子巡邏車不在場／急著結案", bool(EV["F"].search(reason)) and ("巡邏車" in ans["turtle"] or "巡邏" in ans["rabbit"])),
     }
     n = sum(v[1] for v in got.values())
     ok = suspect == "monkey"
-    score = (40 if ok else 0) + min(n, 3) * 15 + (15 if n >= 2 and len(reason) >= 30 else 8 if n >= 1 else 0)
+    got_acc = accomplice == "rabbit"
+    score = (35 if ok else 0) + (15 if ok and got_acc else 0) + min(n, 3) * 12 + (14 if n >= 2 and len(reason) >= 25 else 7 if n >= 1 else 0)
     if not ok and EV["D"].search(reason):
         score = max(0, score - 10)
     if not ok:
         score = min(score, 40)
-        end = "❌ 失敗：抓錯人了"
+        end = "❌ 失敗：抓錯主謀了"
+    elif n >= 3 and got_acc:
+        end = "🏆 完美結局（一網打盡）"
     elif n >= 3:
-        end = "🏆 完美結局"
+        end = "🥈 破案（漏網共犯）"
     elif n >= 1:
         end = "🥈 勉強破案"
     else:
@@ -354,8 +414,8 @@ def judge(suspect, reason, transcripts):
         lines.append(f"- {k}　{name}：{'✅ 有效' if v else '❌ 缺漏／未取得'}")
     lines.append("- D　管理室燈暗：紅鯡魚（只證明有空檔，不計分）")
     lines += ["", "### 真相揭曉",
-              "兇手是猴子：他欠攤位租金，20:40 扛箱子到後門，21:15 用鑰匙偷走布丁並藏在自家倉庫，鑰匙掛回時掛反了。"]
+              "主謀是猴子、共犯是兔子警察：猴子欠攤位租金，20:40 扛箱子到後門，21:00–21:30 兔子警察故意開走巡邏車幫忙放風，21:15 猴子偷走布丁藏在自家倉庫，計畫明天清晨由兔子開巡邏車運去鄰鎮變賣平分。"]
     if not ok:
-        lines.append(f"{NAMES.get(suspect, suspect)}只是有自己的小秘密（企鵝偷嚐一口、貓頭鷹離崗去河邊、烏龜謊稱展示盤），並非兇手。")
-    lines += ["", "> 偵探評語：" + ("太厲害了，呆萌鎮感謝你！" if n >= 3 and ok else "再多問幾位居民，交叉比對看看！")]
+        lines.append(f"{NAMES.get(suspect, suspect)}並非主謀（企鵝只偷嚐一口、貓頭鷹離崗看夜景、烏龜謊稱展示盤）。")
+    lines += ["", "> 偵探評語：" + ("太厲害了，主謀跟共犯一網打盡，迷霧鎮感謝你！" if n >= 3 and ok and got_acc else "抓到關鍵線索了，再多交叉比對看看有沒有漏網共犯！")]
     return "\n".join(lines)
