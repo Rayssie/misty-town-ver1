@@ -24,7 +24,7 @@ def load_paragraphs(c):
     out = []
     for block in re.split(r"\n\s*\n", read(c, "knowledge.md")):
         block = block.strip()
-        m = re.match(r"【(公開|我知道的|秘密)】(.*)", block, re.S)
+        m = re.match(r"【(背景|公開|我知道的|秘密)】(.*)", block, re.S)
         if m:
             out.append((m.group(1), m.group(2).strip()))
     return out
@@ -53,10 +53,10 @@ HEDGE = re.compile(r"猜|懷疑|是不是|會不會|可能|該不會|感覺|覺�
 FACT = re.compile(r"看到|目擊|說|證詞|發現|確實|有人|親眼")
 
 EV = {
-    "A": re.compile(r"20:40|八點四十|大箱子|扛著|扛"),
-    "B": re.compile(r"(問過|上週).{0,10}鑰匙|鑰匙.{0,10}(問過|上週)|管理員不在"),
-    "C": re.compile(r"掛反|反掛|用過鑰匙|後門微開|被動過"),
-    "D": re.compile(r"燈.{0,3}暗|燈是暗|沒人在管理室|管理室沒人|空檔"),
+    "A": re.compile(r"20:40|八點四十|八點多.{0,6}後門|大箱子|大紙箱|扛著|扛|搬.{0,3}箱"),
+    "B": re.compile(r"(問過|上週|打聽).{0,10}鑰匙|鑰匙.{0,10}(問過|上週|打聽)|問.{0,4}烏龜.{0,6}鑰匙|管理員不在"),
+    "C": re.compile(r"掛反|反掛|反過來|反著|用過鑰匙|後門微開|門沒關|門開著|被動過"),
+    "D": re.compile(r"燈.{0,3}暗|燈是暗|沒開燈|關燈|沒人在管理室|管理室沒人|不在管理室|不在崗位|空檔"),
 }
 KEYASK = re.compile(r"鑰匙.{0,8}(哪|位置|放|掛在)|(哪|位置).{0,6}鑰匙")
 
@@ -64,7 +64,7 @@ SECRET_TOPIC = {
     "penguin": (re.compile(r"嚐|吃|碰過|試吃|味道|偷"), re.compile(r"湯匙|焦糖|偷吃")),
     "owl": (re.compile(r"行蹤|崗位|離崗|離開|去哪|昨晚|一直在|河邊|你在哪|在哪"),
             re.compile(r"燈.{0,3}暗|燈是暗|有人看到你不在|看到你不在")),
-    "turtle": (re.compile(r"$^"), re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|展示盤")),
+    "turtle": (re.compile(r"$^"), re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|不找警察|為何低調|為什麼低調|展示盤")),
 }
 FOREIGN_SECRET = {
     "penguin": re.compile(r"河邊|離崗|展示盤|鄰鎮|倉庫|租金|切片"),
@@ -132,6 +132,14 @@ UNKNOWN = {
 }
 
 
+REDIRECT = {
+    "penguin": "（歪頭抖了抖翅膀）哎呀哎呀，這塊我平常不太管耶！鎖門和巡邏的事問貓頭鷹比較清楚，慶典流程可以去問烏龜鎮長喔！",
+    "owl": "……嗯。這不是我管的。做布丁問企鵝，白天的事問烏龜，送貨的事問猴子。",
+    "monkey": "（拍胸脯打哈哈）這我哪會特別注意啦！相信我啦，你不如去問貓頭鷹管理員或烏龜鎮長，鎮公所大小事都歸他們管！",
+    "turtle": "（慢慢推了推眼鏡）容我慢慢說……此事非本人職權所及。廚房之事宜洽企鵝，夜間巡邏問貓頭鷹，送貨細節則應詢問猴子。",
+}
+
+
 def clean(t):
     return re.sub(r"^（[^）]*）", "", t).strip()
 
@@ -177,7 +185,7 @@ def mock_reply(char, msg, st, paras):
             return "（眼神飄開）我最近手頭是有點緊，但跟布丁沒關係好不好！"
     hits = [p for p in retrieve(msg, paras) if p[0] != "秘密"]
     if not hits:
-        return UNKNOWN[char]
+        return REDIRECT[char]
     txt = clean(hits[0][1]).split("鬆口條件")[0].strip("。 ") + "。"
     txt = re.sub(r"^（[^）]*）", "", txt)
     if char == "penguin":
@@ -195,7 +203,7 @@ def llm_available():
 
 
 def call_groq(system, contents):
-    model = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+    model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
     msgs = [{"role": "system", "content": system}]
     for c in contents:
         msgs.append({"role": "assistant" if c["role"] == "model" else "user", "content": c["parts"][0]["text"]})
@@ -240,16 +248,18 @@ def chat(char, message, history, mode="auto"):
     if char == "monkey" and st["slip_now"] and not st["open"]:
         allowed = [p for p in allowed if p[0] != "秘密" or "牌子旁邊" in p[1]]
     hits = retrieve(message, allowed, k=4)
+    if st["inject"]:
+        return {"reply": REFUSE[char], "engine": "guardrail", "state": st, "retrieved": [f"【{c}】{t}" for c, t in hits]}
     use_llm = (mode == "llm" or (mode == "auto" and llm_available())) and llm_available()
     reply, engine = None, "mock"
     if use_llm:
         try:
-            ctx = "\n".join(f"【{c}】{t}" for c, t in hits) or "（無相關段落）"
+            ctx = "\n".join(f"【{c}】{t}" for c, t in allowed) or "（無相關段落）"
             turns = []
-            for h in history[-12:]:
+            for h in history[-8:]:
                 turns.append({"role": "user" if h["role"] == "user" else "model", "parts": [{"text": h["text"]}]})
             turns.append({"role": "user", "parts": [{"text":
-                f"[檢索結果]\n{ctx}\n\n[遊戲狀態]\n{state_text(char, st)}\n\n[玩家提問]\n{message}"}]})
+                f"[角色知識]\n{ctx}\n\n[遊戲狀態]\n{state_text(char, st)}\n\n[玩家提問]\n{message}"}]})
             reply, engine = call_gemini(load_agent(char), turns), "llm"
         except Exception as e:  # 失敗退回離線模式
             reply, engine = None, f"mock(llm失敗:{type(e).__name__})"
