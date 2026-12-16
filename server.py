@@ -1,0 +1,70 @@
+﻿# -*- coding: utf-8 -*-
+"""啟動：python server.py  →  http://localhost:8000
+設定環境變數 GEMINI_API_KEY 即使用真正的 LLM；否則使用離線規則模式。"""
+import json, os, sys, time, collections
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import engine
+
+WEB = os.path.join(engine.ROOT, "web")
+
+
+HITS = collections.defaultdict(collections.deque)  # 每 IP 每分鐘限流
+LIMIT = int(os.environ.get("RATE_LIMIT", "12"))
+GLOBAL_LIMIT = int(os.environ.get("GLOBAL_LIMIT", "25"))
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype="application/json; charset=utf-8"):
+        b = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        p = self.path.split("?")[0]
+        if p == "/api/info":
+            return self.send(200, json.dumps({"engine": "llm" if engine.llm_available() else "mock"}))
+        if p.startswith("/api/files/"):  # 開發者模式：檢視各角色自己的檔案
+            _, _, _, c, f = p.split("/")
+            if c in engine.CHARS and f in ("agent", "knowledge"):
+                return self.send(200, engine.read(c, f + ".md"), "text/plain; charset=utf-8")
+            return self.send(404, "{}")
+        if p == "/":
+            p = "/index.html"
+        fp = os.path.normpath(os.path.join(WEB, p.lstrip("/")))
+        if fp.startswith(WEB) and os.path.isfile(fp):
+            ct = {"html": "text/html", "css": "text/css", "js": "text/javascript"}.get(fp.rsplit(".", 1)[-1], "application/octet-stream")
+            return self.send(200, open(fp, "rb").read(), ct + "; charset=utf-8")
+        self.send(404, "not found", "text/plain")
+
+    def do_POST(self):
+        ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+        q = HITS[ip]; now = time.time()
+        while q and now - q[0] > 60: q.popleft()
+        if len(q) >= LIMIT or sum(len(v) for v in HITS.values()) > GLOBAL_LIMIT:
+            return self.send(429, json.dumps({"error": "請求太頻繁,請稍後再試"}, ensure_ascii=False))
+        q.append(now)
+        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        try:
+            if self.path == "/api/chat":
+                r = engine.chat(d["char"], d["message"], d.get("history", []), d.get("mode", "auto"))
+            elif self.path == "/api/notes":
+                r = {"notes": engine.build_notes(d.get("transcripts", {}))}
+            elif self.path == "/api/accuse":
+                r = {"verdict": engine.judge(d["suspect"], d.get("reason", ""), d.get("transcripts", {}))}
+            else:
+                return self.send(404, "{}")
+            self.send(200, json.dumps(r, ensure_ascii=False))
+        except Exception as e:
+            self.send(500, json.dumps({"error": str(e)}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", 8000))
+    print(f"迷霧鎮 http://localhost:{port}  引擎：{'LLM' if engine.llm_available() else '離線規則模式'}")
+    ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

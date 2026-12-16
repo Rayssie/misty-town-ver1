@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: misty-town
+    runtime: python
+    plan: free
+    buildCommand: echo no-build
+    startCommand: python server.py
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile

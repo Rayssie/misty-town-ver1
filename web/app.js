@@ -1,0 +1,74 @@
+const CH = {
+  penguin: {n: "企鵝糕點師", e: "🐧", x: "12%", y: "12%", hi: "（抖了抖）哎呀哎呀，偵探你好！"},
+  owl: {n: "貓頭鷹管理員", e: "🦉", x: "70%", y: "10%", hi: "……嗯。有事嗎。"},
+  monkey: {n: "猴子送貨員", e: "🐵", x: "15%", y: "68%", hi: "（拍胸脯）嘿！偵探！相信我啦，我什麼都不知道！"},
+  turtle: {n: "烏龜鎮長", e: "🐢", x: "68%", y: "68%", hi: "容我慢慢說……歡迎來到迷霧鎮。"},
+};
+const $ = s => document.querySelector(s);
+let cur = "penguin";
+let log = JSON.parse(localStorage.getItem("misty_log") || "{}");
+Object.keys(CH).forEach(c => log[c] = log[c] || []);
+const save = () => localStorage.setItem("misty_log", JSON.stringify(log));
+
+function tab(t) {
+  document.querySelectorAll("section").forEach(s => s.classList.add("hide"));
+  $("#t-" + t).classList.remove("hide");
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dataset.t));
+
+const map = document.querySelector(".map");
+for (const [k, c] of Object.entries(CH)) {
+  const d = document.createElement("div");
+  d.className = "spot"; d.id = "spot-" + k; d.style.left = c.x; d.style.top = c.y;
+  d.innerHTML = `<span class="em">${c.e}</span><span class="n">${c.n}</span>`;
+  d.onclick = () => { cur = k; renderChat(); tab("chat"); };
+  map.appendChild(d);
+  const o = document.createElement("option"); o.value = k; o.textContent = c.e + " " + c.n; $("#sus").appendChild(o);
+}
+
+function renderWho() {
+  $("#who").innerHTML = "";
+  for (const [k, c] of Object.entries(CH)) {
+    const b = document.createElement("button");
+    b.textContent = c.e + " " + c.n; b.className = k === cur ? "on" : "";
+    b.onclick = () => { cur = k; renderChat(); };
+    $("#who").appendChild(b);
+  }
+}
+function add(role, text) {
+  const m = document.createElement("div"); m.className = "msg " + (role === "user" ? "me" : "");
+  m.innerHTML = '<div class="bubble"></div>'; m.firstChild.textContent = (role === "user" ? "" : CH[cur].e + " ") + text;
+  $("#chat").appendChild(m); $("#chat").scrollTop = 1e9;
+}
+function renderChat() {
+  renderWho(); $("#chat").innerHTML = ""; $("#file").textContent = "";
+  add("char", CH[cur].hi);
+  log[cur].forEach(h => add(h.role, h.text));
+  Object.keys(CH).forEach(k => $("#spot-" + k).classList.toggle("done", log[k].length > 0));
+}
+async function post(url, body) {
+  const r = await fetch(url, {method: "POST", body: JSON.stringify(body)}); return r.json();
+}
+async function send() {
+  const q = $("#q").value.trim(); if (!q) return;
+  $("#q").value = ""; add("user", q);
+  const r = await post("/api/chat", {char: cur, message: q, history: log[cur]});
+  const text = r.reply || ("（錯誤）" + r.error);
+  add("char", text);
+  log[cur].push({role: "user", text: q}, {role: "char", text}); save();
+  $("#dbg").textContent = "引擎：" + r.engine + "｜狀態：" + JSON.stringify(r.state) + "｜檢索：" + (r.retrieved || []).join(" / ");
+  $("#spot-" + cur).classList.add("done");
+}
+$("#send").onclick = send; $("#q").onkeydown = e => { if (e.key === "Enter") send(); };
+$("#dev").onchange = e => $("#devinfo").classList.toggle("hide", !e.target.checked);
+const view = async f => $("#file").textContent = await (await fetch(`/api/files/${cur}/${f}`)).text();
+$("#vA").onclick = () => view("agent"); $("#vK").onclick = () => view("knowledge");
+$("#mkn").onclick = async () => { $("#notes").textContent = "整理中…"; $("#notes").textContent = (await post("/api/notes", {transcripts: log})).notes; };
+$("#go").onclick = async () => {
+  $("#verdict").textContent = "審判中…";
+  const r = await post("/api/accuse", {suspect: $("#sus").value, reason: $("#why").value, transcripts: log});
+  $("#verdict").textContent = r.verdict || r.error;
+};
+fetch("/api/info").then(r => r.json()).then(i => $("#eng").textContent = "目前引擎：" + (i.engine === "llm" ? "LLM（Gemini）" : "離線規則模式（設定 GEMINI_API_KEY 可切換 LLM）"));
+renderChat(); tab("map");

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>迷霧鎮謎案</title>
+<style>
+:root{--bg:#e8eef0;--card:#fffdf7;--ink:#3b3a45;--acc:#ff9f6e;--acc2:#7bb6a8;}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;background:linear-gradient(#cfdde3,#eef3ee);color:var(--ink);min-height:100vh}
+header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#3b4a5a;color:#fff}
+header h1{font-size:20px;margin:0;flex:1}
+nav button,.btn{border:0;border-radius:20px;padding:8px 16px;background:var(--acc);color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
+nav button{background:#5c6f82;margin-left:6px} nav button.on{background:var(--acc)}
+main{max-width:980px;margin:16px auto;padding:0 12px}
+.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 3px 10px #0002;margin-bottom:14px}
+.hide{display:none}
+.map{position:relative;height:340px;border-radius:18px;background:
+ radial-gradient(circle at 20% 30%,#fff8 0 60px,transparent 61px),radial-gradient(circle at 75% 70%,#fff8 0 80px,transparent 81px),#b9d8b0;overflow:hidden}
+.map .road{position:absolute;left:0;right:0;top:48%;height:36px;background:#e6d6b2}
+.spot{position:absolute;text-align:center;cursor:pointer;transition:.2s;user-select:none}
+.spot:hover{transform:scale(1.12)} .spot .em{font-size:52px;display:block}
+.spot span.n{background:#fff;border-radius:12px;padding:2px 10px;font-size:13px;box-shadow:0 1px 4px #0003}
+.spot.done .n::after{content:" ✔"}
+.hall{position:absolute;left:41%;top:6%;font-size:15px;background:#fff;padding:6px 12px;border-radius:10px}
+.chat{height:340px;overflow:auto;background:#f4f1e6;border-radius:12px;padding:10px}
+.msg{margin:8px 0;display:flex}.msg.me{justify-content:flex-end}
+.bubble{max-width:75%;padding:8px 12px;border-radius:16px;background:#fff;box-shadow:0 1px 3px #0002;white-space:pre-wrap}
+.me .bubble{background:var(--acc2);color:#fff}
+.row{display:flex;gap:8px;margin-top:10px}input[type=text],textarea,select{flex:1;padding:10px;border-radius:12px;border:2px solid #ddd;font-family:inherit;font-size:15px}
+.who{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.who button{font-size:15px;border:2px solid #ddd;background:#fff;border-radius:16px;padding:6px 12px;cursor:pointer}.who button.on{border-color:var(--acc);background:#fff1e8}
+pre.md{white-space:pre-wrap;font-family:inherit;line-height:1.6;margin:0}
+small{color:#777}
+</style></head><body>
+<header><h1>🌫️ 迷霧鎮謎案：布丁失竊案</h1>
+<nav><button data-t="map" class="on">地圖</button><button data-t="chat">聊天室</button><button data-t="notes">偵探筆記</button><button data-t="accuse">指控</button></nav></header>
+<main>
+<div class="card" id="intro"><b>案情簡介：</b>迷霧鎮明天上午 10 點舉行慶典，壓軸是企鵝糕點師做的特大號布丁。今晚 22:00，貓頭鷹管理員巡邏時發現冷藏室裡的布丁不見了。偵探，請在慶典開始前找出犯人！
+<br><small id="eng"></small> <label><small><input type="checkbox" id="dev"> 開發者模式（顯示檢索與狀態、可檢視 agent.md / knowledge.md，會劇透）</small></label></div>
+
+<section id="t-map"><div class="card"><div class="map"><div class="road"></div><div class="hall">🏛️ 鎮公所</div></div><small>點選居民開始訪談。</small></div></section>
+
+<section id="t-chat" class="hide"><div class="card">
+<div class="who" id="who"></div>
+<div class="chat" id="chat"></div>
+<div class="row"><input type="text" id="q" placeholder="向居民提問…（Enter 送出）"><button class="btn" id="send">送出</button></div>
+<div id="devinfo" class="hide"><small id="dbg"></small><div class="row"><button class="btn" id="vA">看 agent.md</button><button class="btn" id="vK">看 knowledge.md</button></div><pre class="md" id="file"></pre></div>
+</div></section>
+
+<section id="t-notes" class="hide"><div class="card"><button class="btn" id="mkn">📒 更新偵探筆記</button><hr><pre class="md" id="notes">按上方按鈕整理證詞。</pre></div></section>
+
+<section id="t-accuse" class="hide"><div class="card"><b>提出指控</b>
+<div class="row"><select id="sus"></select></div>
+<div class="row"><textarea id="why" rows="4" placeholder="寫下你的推理與證據（例：企鵝 20:40 看到他扛大箱子、烏龜說他問過鑰匙…）"></textarea></div>
+<div class="row"><button class="btn" id="go">⚖️ 送出指控</button></div><hr><pre class="md" id="verdict"></pre></div></section>
+</main>
+<script src="app.js"></script></body></html>
