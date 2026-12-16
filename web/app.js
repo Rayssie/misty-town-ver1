@@ -65,7 +65,7 @@ async function send() {
   const q = $("#q").value.trim(); if (!q) return;
   $("#q").value = ""; add("user", q);
   const r = await post("/api/chat", {char: cur, message: q, history: log[cur]});
-  const text = r.reply || ("（錯誤）" + r.error);
+  const text = r.reply || ("（錯誤）" + (r.error || "角色暫時沒有回應，請再問一次"));
   add("char", text);
   log[cur].push({role: "user", text: q}, {role: "char", text, dst: r.dst || []});
   isSaved = false;

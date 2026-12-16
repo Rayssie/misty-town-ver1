@@ -246,7 +246,7 @@ def call_groq(system, contents):
     msgs = [{"role": "system", "content": system}]
     for c in contents:
         msgs.append({"role": "assistant" if c["role"] == "model" else "user", "content": c["parts"][0]["text"]})
-    body = {"model": model, "messages": msgs, "temperature": 0.7, "max_tokens": 600}
+    body = {"model": model, "messages": msgs, "temperature": 0.7, "max_tokens": 1500}
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions", json.dumps(body).encode("utf-8"),
                                  {"Content-Type": "application/json", "User-Agent": "misty-town/1.0",
                                   "Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
@@ -318,7 +318,7 @@ def chat(char, message, history, mode="auto"):
             engine = "llm"
         except Exception as e:  # 失敗退回離線模式
             reply, engine = None, f"mock(llm失敗:{type(e).__name__})"
-    if reply is None:
+    if not reply:
         reply = mock_reply(char, message, st, allowed)
     return {"reply": reply, "engine": engine, "state": st, "dst": new_tags, "retrieved": [f"【{c}】{t}" for c, t in hits]}
 
