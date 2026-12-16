@@ -4,7 +4,7 @@
 ```
 cd misty-town
 python server.py            # 開 http://localhost:8000
-set GEMINI_API_KEY=你的金鑰   # 可選：設定後改用真正的 LLM（預設模型 gemini-2.0-flash，可用 GEMINI_MODEL 改）
+set GROQ_API_KEY=你的金鑰   # 可選：設定後改用真正的 LLM（預設模型 llama-3.3-70b-versatile，可用 GROQ_MODEL 改；仍相容 GEMINI_API_KEY）
 python tests/run_tests.py          # 離線規則模式測試
 python tests/run_tests.py --llm    # 用真 LLM 測 agent.md（需金鑰）
 ```
