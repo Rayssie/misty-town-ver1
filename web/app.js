@@ -8,15 +8,24 @@ const CH = {
 const $ = s => document.querySelector(s);
 let cur = "penguin";
 let log = JSON.parse(localStorage.getItem("misty_log") || "{}");
+let isSaved = Object.values(log).some(a => a && a.length > 0);
 Object.keys(CH).forEach(c => log[c] = log[c] || []);
-const save = () => localStorage.setItem("misty_log", JSON.stringify(log));
+const save = () => {
+  localStorage.setItem("misty_log", JSON.stringify(log));
+  isSaved = true;
+  $("#saveBtn").textContent = "✅ 已存檔";
+};
+$("#saveBtn").onclick = save;
+window.addEventListener("beforeunload", () => {
+  if (!isSaved) localStorage.removeItem("misty_log");
+});
 
 function tab(t) {
   document.querySelectorAll("section").forEach(s => s.classList.add("hide"));
   $("#t-" + t).classList.remove("hide");
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
 }
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dataset.t));
+document.querySelectorAll("nav button[data-t]").forEach(b => b.onclick = () => tab(b.dataset.t));
 
 const map = document.querySelector(".map");
 for (const [k, c] of Object.entries(CH)) {
@@ -58,7 +67,9 @@ async function send() {
   const r = await post("/api/chat", {char: cur, message: q, history: log[cur]});
   const text = r.reply || ("（錯誤）" + r.error);
   add("char", text);
-  log[cur].push({role: "user", text: q}, {role: "char", text, dst: r.dst || []}); save();
+  log[cur].push({role: "user", text: q}, {role: "char", text, dst: r.dst || []});
+  isSaved = false;
+  $("#saveBtn").textContent = "💾 存檔";
   $("#dbg").textContent = "引擎：" + r.engine + "｜狀態：" + JSON.stringify(r.state) + "｜檢索：" + (r.retrieved || []).join(" / ");
   $("#spot-" + cur).classList.add("done");
 }
