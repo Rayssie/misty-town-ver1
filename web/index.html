@@ -1,55 +1,684 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>迷霧鎮謎案</title>
-<style>
-:root{--bg:#e8eef0;--card:#fffdf7;--ink:#3b3a45;--acc:#ff9f6e;--acc2:#7bb6a8;}
-*{box-sizing:border-box}
-body{margin:0;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;background:linear-gradient(#cfdde3,#eef3ee);color:var(--ink);min-height:100vh}
-header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#3b4a5a;color:#fff}
-header h1{font-size:20px;margin:0;flex:1}
-nav button,.btn{border:0;border-radius:20px;padding:8px 16px;background:var(--acc);color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
-nav button{background:#5c6f82;margin-left:6px} nav button.on{background:var(--acc)}
-main{max-width:980px;margin:16px auto;padding:0 12px}
-.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 3px 10px #0002;margin-bottom:14px}
-.hide{display:none}
-.map{position:relative;height:340px;border-radius:18px;background:
- radial-gradient(circle at 20% 30%,#fff8 0 60px,transparent 61px),radial-gradient(circle at 75% 70%,#fff8 0 80px,transparent 81px),#b9d8b0;overflow:hidden}
-.map .road{position:absolute;left:0;right:0;top:48%;height:36px;background:#e6d6b2}
-.spot{position:absolute;text-align:center;cursor:pointer;transition:.2s;user-select:none}
-.spot:hover{transform:scale(1.12)} .spot .em{font-size:52px;display:block}
-.spot span.n{background:#fff;border-radius:12px;padding:2px 10px;font-size:13px;box-shadow:0 1px 4px #0003}
-.spot.done .n::after{content:" ✔"}
-.hall{position:absolute;left:41%;top:6%;font-size:15px;background:#fff;padding:6px 12px;border-radius:10px}
-.chat{height:340px;overflow:auto;background:#f4f1e6;border-radius:12px;padding:10px}
-.msg{margin:8px 0;display:flex}.msg.me{justify-content:flex-end}
-.bubble{max-width:75%;padding:8px 12px;border-radius:16px;background:#fff;box-shadow:0 1px 3px #0002;white-space:pre-wrap}
-.me .bubble{background:var(--acc2);color:#fff}
-.row{display:flex;gap:8px;margin-top:10px}input[type=text],textarea,select{flex:1;padding:10px;border-radius:12px;border:2px solid #ddd;font-family:inherit;font-size:15px}
-.who{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.who button{font-size:15px;border:2px solid #ddd;background:#fff;border-radius:16px;padding:6px 12px;cursor:pointer}.who button.on{border-color:var(--acc);background:#fff1e8}
-pre.md{white-space:pre-wrap;font-family:inherit;line-height:1.6;margin:0}
-small{color:#777}
-</style></head><body>
-<header><h1>🌫️ 迷霧鎮謎案：布丁失竊案</h1>
-<nav><button data-t="map" class="on">地圖</button><button data-t="chat">聊天室</button><button data-t="notes">偵探筆記</button><button data-t="accuse">指控</button><button id="saveBtn" style="background:var(--acc2)">💾 存檔</button></nav></header>
-<main>
-<div class="card" id="intro"><b>案情簡介：</b>迷霧鎮明天上午 10 點舉行慶典，壓軸是企鵝糕點師做的特大號布丁。今晚 22:00，貓頭鷹管理員巡邏時發現冷藏室裡的布丁不見了。偵探，請在慶典開始前找出犯人！
-<br><small id="eng"></small> <label><small><input type="checkbox" id="dev"> 開發者模式（顯示檢索與狀態、可檢視 agent.md / knowledge.md，會劇透）</small></label></div>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>迷霧鎮 — 布丁失竊案</title>
+  <style>
+    :root {
+      --bg-dark: #0c1420;
+      --gold: #e6be6a;
+      --gold-soft: #f6dfaa;
+      --parchment: rgba(250, 245, 232, 0.94);
+      --ink: #241e18;
+      --accent: #f29d52;
+      --teal: #6fc7bd;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg-dark);
+      color: #f4efe6;
+    }
 
-<section id="t-map"><div class="card"><div class="map"><div class="road"></div><div class="hall">🏛️ 鎮公所</div></div><small>點選居民開始訪談。</small></div></section>
+    /* Full-bleed Misty Town Stage */
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: url("assets/bg-town.svg") center/cover no-repeat;
+      overflow: hidden;
+    }
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 42%, transparent 20%, rgba(8, 13, 24, 0.62) 100%);
+      pointer-events: none;
+    }
 
-<section id="t-chat" class="hide"><div class="card">
-<div class="who" id="who"></div>
-<div class="chat" id="chat"></div>
-<div class="row"><input type="text" id="q" placeholder="向居民提問…（Enter 送出）"><button class="btn" id="send">送出</button></div>
-<div id="devinfo" class="hide"><small id="dbg"></small><div class="row"><button class="btn" id="vA">看 agent.md</button><button class="btn" id="vK">看 knowledge.md</button></div><pre class="md" id="file"></pre></div>
-</div></section>
+    /* Drifting Mist Effect */
+    .mist {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 20% 78%, rgba(130, 210, 220, 0.16), transparent 55%),
+        radial-gradient(ellipse at 80% 72%, rgba(130, 210, 220, 0.14), transparent 55%);
+      animation: mistDrift 14s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    @keyframes mistDrift {
+      from { transform: translateX(-2%) scale(1); opacity: 0.7; }
+      to   { transform: translateX(2%) scale(1.04); opacity: 1; }
+    }
 
-<section id="t-notes" class="hide"><div class="card"><button class="btn" id="mkn">📒 更新偵探筆記</button><hr><pre class="md" id="notes">按上方按鈕整理證詞。</pre></div></section>
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      transition: opacity 0.4s ease;
+    }
+    .hide { display: none !important; }
 
-<section id="t-accuse" class="hide"><div class="card"><b>提出指控</b>
-<div class="row"><select id="sus"></select><select id="accom"><option value="">（共犯：無／選填）</option></select></div>
-<div class="row"><textarea id="why" rows="4" placeholder="寫下你的推理與證據（例：企鵝 20:40 看到他扛大箱子、烏龜說他問過鑰匙、門口沒看到巡邏車…）"></textarea></div>
-<div class="row"><button class="btn" id="go">⚖️ 送出指控</button></div><hr><pre class="md" id="verdict"></pre></div></section>
-</main>
-<script src="app.js"></script></body></html>
+    /* ==================== 1. TITLE SCREEN ==================== */
+    #screen-title {
+      text-align: center;
+      padding: 24px;
+    }
+    .title-badge {
+      letter-spacing: 0.3em;
+      font-size: 13px;
+      color: var(--teal);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+    .title-main {
+      font-size: clamp(52px, 8vw, 92px);
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      margin: 0;
+      color: #fff8e7;
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.85), 0 0 36px rgba(242, 184, 92, 0.45);
+    }
+    .title-sub {
+      font-size: 18px;
+      color: #d7e4eb;
+      margin: 14px 0 34px;
+      max-width: 560px;
+      line-height: 1.7;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+    }
+    .btn-enter {
+      border: 2px solid var(--gold);
+      background: linear-gradient(180deg, #33261b 0%, #1d150f 100%);
+      color: var(--gold-soft);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      padding: 15px 48px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 20px rgba(230, 190, 106, 0.28);
+      transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+      font-family: inherit;
+    }
+    .btn-enter:hover {
+      transform: translateY(-2px) scale(1.03);
+      background: linear-gradient(180deg, #473322 0%, #261b12 100%);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), 0 0 28px rgba(230, 190, 106, 0.5);
+    }
+    .engine-pill {
+      margin-top: 20px;
+      font-size: 12px;
+      color: #a9c0cc;
+      background: rgba(12, 20, 32, 0.65);
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* ==================== 2. CHARACTER ROSTER SCREEN ==================== */
+    #screen-roster {
+      padding: 28px 24px;
+      justify-content: flex-start;
+      overflow-y: auto;
+    }
+    .roster-header {
+      text-align: center;
+      margin-top: 10px;
+      margin-bottom: 22px;
+    }
+    .roster-header h2 {
+      margin: 0;
+      font-size: 30px;
+      letter-spacing: 0.12em;
+      color: #fff6e0;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+    }
+    .roster-header p {
+      margin: 8px 0 0;
+      color: #cfe0e8;
+      font-size: 15px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+    }
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(175px, 215px));
+      gap: 18px;
+      max-width: 1180px;
+      width: 100%;
+      justify-content: center;
+      margin: auto 0;
+    }
+    @media (max-width: 1020px) {
+      .roster-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    }
+    .char-card {
+      background: linear-gradient(180deg, rgba(24, 36, 52, 0.86) 0%, rgba(14, 21, 32, 0.94) 100%);
+      border: 1.5px solid rgba(230, 190, 106, 0.35);
+      border-radius: 20px;
+      padding: 16px 14px 18px;
+      text-align: center;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+      transition: transform 0.22s, border-color 0.22s, box-shadow 0.22s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .char-card:hover {
+      transform: translateY(-8px);
+      border-color: var(--gold);
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.65), 0 0 22px rgba(230, 190, 106, 0.35);
+    }
+    .char-card img {
+      width: 138px;
+      height: 150px;
+      object-fit: contain;
+      margin-bottom: 8px;
+      transition: transform 0.22s;
+    }
+    .char-card:hover img { transform: scale(1.06); }
+    .char-card .c-role {
+      font-size: 12px;
+      color: var(--teal);
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .char-card .c-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff6e0;
+      margin-bottom: 8px;
+    }
+    .char-card .c-bio {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #cad6df;
+      margin: 0;
+      flex: 1;
+    }
+    .char-card .c-cta {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--gold-soft);
+      border: 1px solid rgba(230, 190, 106, 0.45);
+      padding: 4px 14px;
+      border-radius: 999px;
+    }
+
+    /* ==================== 3. AVG DIALOGUE SCREEN ==================== */
+    #screen-dialogue {
+      justify-content: flex-end;
+      padding: 0;
+    }
+
+    /* Top-Center Character Switcher */
+    .top-switcher {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(12, 19, 30, 0.78);
+      border: 1px solid rgba(230, 190, 106, 0.38);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      z-index: 20;
+    }
+    .sw-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid transparent;
+      background: rgba(255, 255, 255, 0.06);
+      color: #dbe6ee;
+      border-radius: 999px;
+      padding: 4px 12px 4px 6px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      transition: all 0.18s;
+      white-space: nowrap;
+    }
+    .sw-btn img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .sw-btn:hover { background: rgba(230, 190, 106, 0.2); }
+    .sw-btn.on {
+      border-color: var(--gold);
+      background: rgba(230, 190, 106, 0.28);
+      color: #fff7e2;
+      font-weight: 700;
+    }
+
+    /* Top-Left Utility Bar */
+    .top-tools {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 20;
+    }
+    /* Top-Right Action Bar (Accuse & Save) */
+    .top-tools-right {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      gap: 6px;
+      z-index: 20;
+    }
+    .tool-btn {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(12, 19, 30, 0.75);
+      color: #e6eef4;
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: inherit;
+      backdrop-filter: blur(6px);
+      transition: background 0.18s, border-color 0.18s;
+    }
+    .tool-btn:hover {
+      background: rgba(230, 190, 106, 0.24);
+      border-color: var(--gold);
+    }
+
+    /* Top-Right "新線索!" Alert (positioned below top-right buttons) */
+    .clue-toast {
+      position: absolute;
+      top: 64px;
+      right: 18px;
+      z-index: 35;
+      background: linear-gradient(135deg, #f6c453 0%, #e08232 100%);
+      color: #241608;
+      font-weight: 900;
+      font-size: 18px;
+      letter-spacing: 0.12em;
+      padding: 10px 22px;
+      border-radius: 14px;
+      border: 2px solid #fff5d6;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 24px rgba(246, 196, 83, 0.75);
+      opacity: 0;
+      transform: translateY(-14px) scale(0.92);
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .clue-toast.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Character Portrait Standing Above Dialogue Box */
+    .portrait-wrap {
+      position: relative;
+      z-index: 5;
+      margin-bottom: -36px;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      height: 54vh;
+    }
+    .portrait-wrap img {
+      height: 100%;
+      width: auto;
+      max-height: 100%;
+      max-width: 82vw;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.65));
+      animation: idleFloat 3.6s ease-in-out infinite;
+    }
+    @keyframes idleFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+
+    /* Ornate AVG Dialogue Box (Reference-Inspired) */
+    .dialog-shell {
+      position: relative;
+      z-index: 10;
+      width: min(920px, 92vw);
+      margin-bottom: 24px;
+    }
+    .name-tag {
+      position: relative;
+      display: inline-block;
+      margin-left: 26px;
+      margin-bottom: -12px;
+      z-index: 12;
+      background: linear-gradient(180deg, #2b241d 0%, #16120e 100%);
+      color: var(--gold-soft);
+      border: 2px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 24px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    .dialog-box {
+      position: relative;
+      min-height: 164px;
+      background: linear-gradient(180deg, rgba(252, 248, 238, 0.96) 0%, rgba(236, 226, 206, 0.95) 100%);
+      color: var(--ink);
+      border: 3px solid var(--gold);
+      border-radius: 26px;
+      padding: 26px 34px 44px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 0 0 2px rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .dialog-text {
+      font-size: 19px;
+      line-height: 1.72;
+      white-space: pre-wrap;
+      margin: 0;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .click-hint {
+      position: absolute;
+      right: 22px;
+      bottom: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #2b241d;
+      color: var(--gold-soft);
+      border: 1.5px solid var(--gold);
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+      transition: transform 0.15s, background 0.15s;
+    }
+    .dialog-box:hover .click-hint {
+      transform: scale(1.04);
+      background: #3d3126;
+    }
+
+    /* Semi-transparent Black Overlay Covering the Dialogue Box for Input */
+    .input-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      background: rgba(8, 12, 20, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 18px 26px;
+      gap: 10px;
+      cursor: default;
+    }
+    .input-overlay-label {
+      font-size: 13px;
+      color: var(--gold-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .input-overlay-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .input-overlay input[type="text"] {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 12px 16px;
+      color: #ffffff;
+      font-size: 17px;
+      font-family: inherit;
+      outline: none;
+    }
+    .input-overlay input[type="text"]::placeholder {
+      color: rgba(255, 255, 255, 0.58);
+    }
+    .input-overlay .btn-send {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 22px;
+      background: linear-gradient(135deg, #f6c453 0%, #e08232 100%);
+      color: #241608;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .input-overlay .btn-cancel {
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: transparent;
+      color: #d6dfe6;
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* Modals (History / Notes / Accuse / Dev) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(6, 10, 18, 0.76);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-card {
+      width: min(680px, 94vw);
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #16202e;
+      color: #f3efe6;
+      border: 2px solid rgba(230, 190, 106, 0.55);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 10px;
+    }
+    .modal-head h3 { margin: 0; color: var(--gold-soft); }
+    .modal-close {
+      border: 0;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border-radius: 8px;
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+    .modal-card select, .modal-card textarea {
+      width: 100%;
+      background: #0e1621;
+      color: #fff;
+      border: 1.5px solid rgba(230, 190, 106, 0.4);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+    .modal-card .btn-primary {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 20px;
+      background: linear-gradient(135deg, #f6c453 0%, #e08232 100%);
+      color: #241608;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    pre.md {
+      white-space: pre-wrap;
+      font-family: inherit;
+      line-height: 1.65;
+      margin: 10px 0 0;
+      color: #e6ecf2;
+    }
+    .hist-item {
+      padding: 8px 12px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      white-space: pre-wrap;
+      line-height: 1.55;
+    }
+    .hist-item.me {
+      background: rgba(111, 199, 189, 0.18);
+      border-left: 3px solid var(--teal);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="mist"></div>
+
+    <!-- 1. TITLE SCREEN -->
+    <section id="screen-title" class="screen">
+      <div class="title-badge">MISTY TOWN MYSTERY</div>
+      <h1 class="title-main">迷霧鎮</h1>
+      <p class="title-sub">
+        明天上午 10 點鎮上將舉行慶典，壓軸的「特大號布丁」卻在今晚 22:00 離奇消失。<br>
+        走進迷霧籠罩的小鎮，與五位居民對話，找出真正的犯人。
+      </p>
+      <button class="btn-enter" id="btn-enter">進入遊戲</button>
+      <div class="engine-pill" id="eng">正在偵測引擎狀態…</div>
+    </section>
+
+    <!-- 2. FIVE CHARACTERS INTRO SCREEN (STATIC DATA) -->
+    <section id="screen-roster" class="screen hide">
+      <div class="roster-header">
+        <h2>迷霧鎮居民檔案</h2>
+        <p>點擊任意一位角色，立即開始訪談</p>
+      </div>
+      <div class="roster-grid" id="roster-grid"></div>
+    </section>
+
+    <!-- 3. AVG DIALOGUE SCREEN -->
+    <section id="screen-dialogue" class="screen hide">
+      <!-- Top-Left Utilities -->
+      <div class="top-tools">
+        <button class="tool-btn" id="btn-roster">👥 角色一覽</button>
+        <button class="tool-btn" id="btn-hist">📜 對話紀錄</button>
+        <button class="tool-btn" id="btn-notes">📒 偵探筆記</button>
+      </div>
+
+      <!-- Top-Center Character Switcher -->
+      <div class="top-switcher" id="top-switcher"></div>
+
+      <!-- Top-Right Actions (Accuse & Save) -->
+      <div class="top-tools-right">
+        <button class="tool-btn" id="btn-accuse">⚖️ 指控</button>
+        <button class="tool-btn" id="saveBtn">💾 存檔</button>
+      </div>
+
+      <!-- Top-Right New Clue Toast -->
+      <div class="clue-toast" id="clue-toast">新線索!</div>
+
+      <!-- 3D Character Portrait Above Dialogue Box -->
+      <div class="portrait-wrap">
+        <img id="char-portrait" src="assets/penguin_baker_exact.svg" alt="角色立繪">
+      </div>
+
+      <!-- Bottom AVG Dialogue Box -->
+      <div class="dialog-shell">
+        <div class="name-tag" id="dialog-name">企鵝糕點師</div>
+        <div class="dialog-box" id="dialog-box">
+          <p class="dialog-text" id="dialog-text"></p>
+          <span class="click-hint" id="click-hint">點擊輸入 ✎</span>
+
+          <!-- Semi-transparent Black Overlay for Typing -->
+          <div class="input-overlay hide" id="input-overlay">
+            <div class="input-overlay-label">
+              <span id="input-target-label">向角色提問（Enter 送出，Esc 關閉）</span>
+              <button type="button" class="btn-cancel" id="btn-cancel-input">關閉</button>
+            </div>
+            <div class="input-overlay-row">
+              <input type="text" id="q" placeholder="在這裡輸入你想問的問題…" autocomplete="off">
+              <button type="button" class="btn-send" id="send">送出</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: HISTORY -->
+  <div class="modal-backdrop hide" id="modal-hist">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="hist-title">對話紀錄</h3>
+        <button class="modal-close" data-close="modal-hist">關閉</button>
+      </div>
+      <div id="hist-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETECTIVE NOTES -->
+  <div class="modal-backdrop hide" id="modal-notes">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>📒 偵探筆記</h3>
+        <button class="modal-close" data-close="modal-notes">關閉</button>
+      </div>
+      <button class="btn-primary" id="mkn">整理最新證詞</button>
+      <pre class="md" id="notes">點擊上方按鈕整理目前收集到的證詞。</pre>
+    </div>
+  </div>
+
+  <!-- MODAL: ACCUSE -->
+  <div class="modal-backdrop hide" id="modal-accuse">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚖️ 提出指控</h3>
+        <button class="modal-close" data-close="modal-accuse">關閉</button>
+      </div>
+      <select id="sus"></select>
+      <select id="accom"><option value="">（共犯：無／選填）</option></select>
+      <textarea id="why" rows="4" placeholder="寫下你的推理與證據（例：企鵝 20:40 看到他扛大箱子、烏龜說他問過鑰匙、門口沒看到巡邏車…）"></textarea>
+      <button class="btn-primary" id="go">送出指控</button>
+      <pre class="md" id="verdict"></pre>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

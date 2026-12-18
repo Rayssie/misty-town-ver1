@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="42%" stop-color="#17243b"/>
+      <stop offset="72%" stop-color="#223b4e"/>
+      <stop offset="100%" stop-color="#15222c"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="76%" cy="20%" r="28%">
+      <stop offset="0%" stop-color="#fff4d2" stop-opacity="0.9"/>
+      <stop offset="18%" stop-color="#9ad6d9" stop-opacity="0.35"/>
+      <stop offset="65%" stop-color="#3c6e85" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#0b1020" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lampL" cx="22%" cy="54%" r="24%">
+      <stop offset="0%" stop-color="#ffcf75" stop-opacity="0.85"/>
+      <stop offset="35%" stop-color="#f59e42" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#f59e42" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lampR" cx="78%" cy="54%" r="24%">
+      <stop offset="0%" stop-color="#ffcf75" stop-opacity="0.85"/>
+      <stop offset="35%" stop-color="#f59e42" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#f59e42" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d2f3c"/>
+      <stop offset="45%" stop-color="#182532"/>
+      <stop offset="100%" stop-color="#0e151f"/>
+    </linearGradient>
+    <linearGradient id="fogBand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7ec4cf" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#8fd3dc" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#13202d" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blurSoft"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+
+  <!-- Sky & Moon -->
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#moonGlow)"/>
+  <circle cx="1216" cy="180" r="46" fill="#fff6d9" filter="url(#glow)"/>
+  <circle cx="1234" cy="170" r="40" fill="#17243b"/>
+
+  <!-- Distant misty hills -->
+  <path d="M0,560 Q280,430 560,520 T1120,490 T1600,540 L1600,900 L0,900 Z" fill="#132232" opacity="0.9"/>
+  <path d="M0,610 Q360,510 740,585 T1600,565 L1600,900 L0,900 Z" fill="#17293b"/>
+
+  <!-- Town Hall Silhouette (Center) -->
+  <g fill="#111d2b" stroke="#29435a" stroke-width="2">
+    <rect x="650" y="330" width="300" height="270" rx="8"/>
+    <polygon points="625,335 800,220 975,335"/>
+    <rect x="765" y="165" width="70" height="75" rx="6"/>
+    <polygon points="755,168 800,110 845,168"/>
+  </g>
+  <!-- Clock & Warm Town Hall Windows -->
+  <circle cx="800" cy="202" r="20" fill="#ffdf94" opacity="0.9" filter="url(#glow)"/>
+  <line x1="800" y1="202" x2="800" y2="190" stroke="#2c241b" stroke-width="3" stroke-linecap="round"/>
+  <line x1="800" y1="202" x2="810" y2="206" stroke="#2c241b" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#ffc76b" opacity="0.85" filter="url(#glow)">
+    <rect x="690" y="375" width="42" height="64" rx="21"/>
+    <rect x="779" y="375" width="42" height="64" rx="21"/>
+    <rect x="868" y="375" width="42" height="64" rx="21"/>
+    <rect x="760" y="490" width="80" height="110" rx="40" fill="#d9873b" opacity="0.7"/>
+  </g>
+
+  <!-- Left Bakery Shop -->
+  <g fill="#152333" stroke="#2c4459" stroke-width="2">
+    <rect x="110" y="390" width="290" height="230" rx="10"/>
+    <polygon points="90,395 255,295 420,395"/>
+    <rect x="155" y="455" width="110" height="90" rx="12" fill="#ffb85c" opacity="0.72" filter="url(#glow)"/>
+    <rect x="295" y="475" width="70" height="145" rx="8" fill="#1e3144"/>
+  </g>
+
+  <!-- Right Vintage Pawn/Clock Shop -->
+  <g fill="#152333" stroke="#2c4459" stroke-width="2">
+    <rect x="1200" y="375" width="290" height="245" rx="10"/>
+    <polygon points="1180,380 1345,275 1510,380"/>
+    <rect x="1245" y="450" width="115" height="95" rx="12" fill="#7be0d6" opacity="0.48" filter="url(#glow)"/>
+    <rect x="1390" y="470" width="68" height="150" rx="8" fill="#1e3144"/>
+  </g>
+
+  <!-- Cobblestone Plaza Ground -->
+  <rect x="0" y="595" width="1600" height="305" fill="url(#ground)"/>
+  <ellipse cx="800" cy="705" rx="540" ry="95" fill="#223647" opacity="0.6"/>
+  <ellipse cx="800" cy="705" rx="340" ry="56" fill="#2c4659" opacity="0.45"/>
+
+  <!-- Street Lanterns -->
+  <g stroke="#0c141d" stroke-width="10" stroke-linecap="round">
+    <line x1="352" y1="640" x2="352" y2="470"/>
+    <line x1="1248" y1="640" x2="1248" y2="470"/>
+  </g>
+  <rect x="336" y="440" width="32" height="44" rx="10" fill="#ffdf8a" filter="url(#glow)"/>
+  <rect x="1232" y="440" width="32" height="44" rx="10" fill="#ffdf8a" filter="url(#glow)"/>
+
+  <!-- Volumetric Lantern Glow & Drifting Fog -->
+  <rect width="1600" height="900" fill="url(#lampL)"/>
+  <rect width="1600" height="900" fill="url(#lampR)"/>
+  <ellipse cx="420" cy="610" rx="460" ry="80" fill="#9de0e6" opacity="0.14" filter="url(#blurSoft)"/>
+  <ellipse cx="1180" cy="635" rx="500" ry="90" fill="#9de0e6" opacity="0.15" filter="url(#blurSoft)"/>
+  <rect x="0" y="520" width="1600" height="220" fill="url(#fogBand)"/>
+
+  <!-- Floating Fireflies / Mist Motes -->
+  <g fill="#ffe49e" opacity="0.75" filter="url(#glow)">
+    <circle cx="310" cy="510" r="3.5"/>
+    <circle cx="430" cy="445" r="2.5"/>
+    <circle cx="680" cy="540" r="3"/>
+    <circle cx="940" cy="495" r="2.8"/>
+    <circle cx="1190" cy="515" r="3.5"/>
+    <circle cx="1310" cy="430" r="2.5"/>
+  </g>
+</svg>

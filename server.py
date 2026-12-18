@@ -38,8 +38,18 @@ class H(BaseHTTPRequestHandler):
             p = "/index.html"
         fp = os.path.normpath(os.path.join(WEB, p.lstrip("/")))
         if fp.startswith(WEB) and os.path.isfile(fp):
-            ct = {"html": "text/html", "css": "text/css", "js": "text/javascript"}.get(fp.rsplit(".", 1)[-1], "application/octet-stream")
-            return self.send(200, open(fp, "rb").read(), ct + "; charset=utf-8")
+            ext = fp.rsplit(".", 1)[-1].lower()
+            ct_map = {
+                "html": "text/html; charset=utf-8",
+                "css": "text/css; charset=utf-8",
+                "js": "text/javascript; charset=utf-8",
+                "svg": "image/svg+xml; charset=utf-8",
+                "png": "image/png",
+                "jpg": "image/jpeg",
+                "jpeg": "image/jpeg",
+                "webp": "image/webp",
+            }
+            return self.send(200, open(fp, "rb").read(), ct_map.get(ext, "application/octet-stream"))
         self.send(404, "not found", "text/plain")
 
     def do_POST(self):
