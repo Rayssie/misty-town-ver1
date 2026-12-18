@@ -565,6 +565,400 @@
       background: rgba(111, 199, 189, 0.18);
       border-left: 3px solid var(--teal);
     }
+
+    /* ==================== ACCUSE VERDICT REDESIGN ==================== */
+    .verdict-wrap {
+      margin-top: 16px;
+    }
+    .verdict-loading {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--gold-soft);
+      font-size: 16px;
+      letter-spacing: 0.1em;
+    }
+    .verdict-panel {
+      background: linear-gradient(180deg, rgba(16, 24, 38, 0.96) 0%, rgba(11, 17, 28, 0.98) 100%);
+      border: 1.5px solid rgba(230, 190, 106, 0.42);
+      border-radius: 18px;
+      padding: 24px 22px 20px;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.35);
+    }
+    .verdict-hero {
+      text-align: center;
+      padding: 8px 0 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .verdict-ending {
+      font-size: 15px;
+      font-weight: 600;
+      color: #e6dcc8;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .verdict-grade {
+      font-size: 76px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: #9e1b24;
+      text-shadow: 0 4px 18px rgba(158, 27, 36, 0.45), 0 0 2px rgba(255, 210, 210, 0.25);
+      letter-spacing: 0.06em;
+      margin: 0;
+      font-family: Georgia, "Times New Roman", "Noto Serif TC", serif;
+    }
+    .verdict-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--gold-soft);
+      margin: 18px 0 10px;
+      text-transform: uppercase;
+    }
+    .verdict-ev-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .verdict-ev-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 14px;
+      line-height: 1.5;
+      color: #dce4ec;
+    }
+    .verdict-ev-item.valid {
+      background: rgba(158, 27, 36, 0.12);
+      border-color: rgba(220, 38, 38, 0.32);
+      color: #f8f2ec;
+    }
+    .ev-mark {
+      flex-shrink: 0;
+      width: 22px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1.35;
+    }
+    .ev-mark.ok {
+      color: #dc2626;
+    }
+    .ev-mark.miss {
+      color: #7c8a99;
+    }
+    .ev-code {
+      font-weight: 800;
+      color: var(--gold-soft);
+      margin-right: 6px;
+    }
+    .ev-note {
+      color: #9fb0c2;
+      font-size: 12.5px;
+      margin-left: 4px;
+    }
+    .verdict-truth-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(230, 190, 106, 0.09);
+      border: 1px solid rgba(230, 190, 106, 0.38);
+      color: #f2ece0;
+      font-size: 14px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+    }
+    .verdict-truth-box h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--gold-soft);
+      letter-spacing: 0.08em;
+    }
+    .verdict-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+    .btn-truth-card {
+      border: 1.5px solid var(--gold);
+      background: linear-gradient(135deg, rgba(230, 190, 106, 0.18) 0%, rgba(158, 27, 36, 0.22) 100%);
+      color: var(--gold-soft);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.16s, box-shadow 0.16s, background 0.16s;
+    }
+    .btn-truth-card:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(135deg, rgba(230, 190, 106, 0.28) 0%, rgba(158, 27, 36, 0.32) 100%);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .btn-replay {
+      border: 1.5px solid rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f3efe6;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.16s, border-color 0.16s, transform 0.16s;
+    }
+    .btn-replay:hover {
+      transform: translateY(-2px);
+      background: rgba(158, 27, 36, 0.35);
+      border-color: #dc2626;
+    }
+
+    /* ==================== DETECTIVE NOTES NOTEBOOK UI ==================== */
+    .notes-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .notes-hint {
+      font-size: 12.5px;
+      color: #9cb0c2;
+    }
+    .nb-empty {
+      text-align: center;
+      padding: 36px 18px;
+      color: #b8c7d4;
+      background: rgba(12, 19, 30, 0.55);
+      border: 1px dashed rgba(230, 190, 106, 0.32);
+      border-radius: 14px;
+      line-height: 1.7;
+      font-size: 14.5px;
+    }
+    .nb-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: -1px;
+      padding: 0 4px;
+      position: relative;
+      z-index: 2;
+    }
+    .nb-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid rgba(230, 190, 106, 0.28);
+      border-bottom: none;
+      background: rgba(12, 19, 30, 0.72);
+      color: #c8d6e2;
+      border-radius: 12px 12px 0 0;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.18s;
+    }
+    .nb-tab img {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .nb-tab:hover {
+      background: rgba(230, 190, 106, 0.16);
+      color: #fff6e0;
+    }
+    .nb-tab.unvisited {
+      opacity: 0.52;
+    }
+    .nb-tab.unvisited:hover {
+      opacity: 0.85;
+    }
+    .nb-tab.active {
+      opacity: 1;
+      background: linear-gradient(180deg, #1d2b40 0%, #131e2e 100%);
+      color: var(--gold-soft);
+      border-color: rgba(230, 190, 106, 0.72);
+      font-weight: 800;
+      transform: translateY(-2px);
+    }
+    .nb-stage {
+      perspective: 1200px;
+      overflow: hidden;
+      border-radius: 0 14px 14px 14px;
+    }
+    .nb-page {
+      position: relative;
+      background: linear-gradient(180deg, #131e2e 0%, #0e1623 100%);
+      border: 1.5px solid rgba(230, 190, 106, 0.5);
+      border-radius: 0 14px 14px 14px;
+      padding: 20px 22px 22px 26px;
+      min-height: 260px;
+      box-shadow:
+        inset 12px 0 18px -10px rgba(0, 0, 0, 0.75),
+        inset 2px 0 0 rgba(230, 190, 106, 0.22);
+      transform-origin: left center;
+      backface-visibility: hidden;
+    }
+    .nb-page.flip-next {
+      animation: pageFlipNext 0.36s cubic-bezier(0.22, 0.78, 0.32, 1) both;
+    }
+    .nb-page.flip-prev {
+      animation: pageFlipPrev 0.36s cubic-bezier(0.22, 0.78, 0.32, 1) both;
+    }
+    @keyframes pageFlipNext {
+      0%   { opacity: 0.35; transform: rotateY(-24deg) translateX(10px); filter: brightness(0.82); }
+      100% { opacity: 1;    transform: rotateY(0deg) translateX(0);      filter: brightness(1); }
+    }
+    @keyframes pageFlipPrev {
+      0%   { opacity: 0.35; transform: rotateY(20deg) translateX(-10px); filter: brightness(0.85); }
+      100% { opacity: 1;    transform: rotateY(0deg) translateX(0);      filter: brightness(1); }
+    }
+    .nb-section {
+      margin-bottom: 18px;
+    }
+    .nb-section:last-child {
+      margin-bottom: 0;
+    }
+    .nb-section-head {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold-soft);
+      letter-spacing: 0.08em;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nb-conflict-card {
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.22) 0%, rgba(194, 65, 12, 0.16) 100%);
+      border: 1.5px solid rgba(248, 113, 113, 0.48);
+      border-left: 4px solid #ef4444;
+      border-radius: 12px;
+      padding: 11px 14px;
+      margin-bottom: 8px;
+      color: #ffe8e2;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .nb-conflict-card:last-child {
+      margin-bottom: 0;
+    }
+    .nb-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .nb-list li {
+      position: relative;
+      padding: 8px 12px 8px 24px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 14px;
+      line-height: 1.65;
+      color: #e4ecf2;
+    }
+    .nb-list li::before {
+      content: "•";
+      position: absolute;
+      left: 10px;
+      top: 8px;
+      color: var(--gold);
+      font-weight: 900;
+    }
+    .nb-list li.sub {
+      margin-left: 16px;
+      background: rgba(255, 255, 255, 0.025);
+      border-color: rgba(255, 255, 255, 0.05);
+      font-size: 13.5px;
+    }
+    .nb-list li.sub::before {
+      content: "›";
+      color: var(--teal);
+    }
+    .nb-char-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .nb-char-header img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      border-radius: 50%;
+      background: rgba(230, 190, 106, 0.14);
+      border: 1.5px solid rgba(230, 190, 106, 0.45);
+      padding: 3px;
+    }
+    .nb-char-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff6e0;
+    }
+    .nb-char-role {
+      font-size: 12.5px;
+      color: var(--teal);
+      margin-top: 2px;
+    }
+    .nb-time {
+      display: inline-block;
+      background: rgba(230, 190, 106, 0.2);
+      color: var(--gold-soft);
+      border: 1px solid rgba(230, 190, 106, 0.55);
+      border-radius: 6px;
+      padding: 0 6px;
+      margin: 0 2px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      vertical-align: baseline;
+    }
+    .nb-ref {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      border: 1px solid rgba(111, 199, 189, 0.55);
+      background: rgba(111, 199, 189, 0.16);
+      color: #b7f3ec;
+      border-radius: 999px;
+      padding: 1px 9px;
+      margin: 0 2px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      vertical-align: baseline;
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+    }
+    .nb-ref:hover {
+      background: rgba(111, 199, 189, 0.32);
+      border-color: var(--teal);
+      transform: translateY(-1px);
+    }
   </style>
 </head>
 <body>
@@ -659,8 +1053,11 @@
         <h3>📒 偵探筆記</h3>
         <button class="modal-close" data-close="modal-notes">關閉</button>
       </div>
-      <button class="btn-primary" id="mkn">整理最新證詞</button>
-      <pre class="md" id="notes">點擊上方按鈕整理目前收集到的證詞。</pre>
+      <div class="notes-toolbar">
+        <button class="btn-primary" id="mkn">整理最新證詞</button>
+        <span class="notes-hint">點擊上方分頁翻閱筆記本，點擊角色標籤可快速跳轉</span>
+      </div>
+      <div id="notes" class="nb-empty">點擊「整理最新證詞」建立你的偵探筆記本。</div>
     </div>
   </div>
 
@@ -675,7 +1072,7 @@
       <select id="accom"><option value="">（共犯：無／選填）</option></select>
       <textarea id="why" rows="4" placeholder="寫下你的推理與證據（例：企鵝 20:40 看到他扛大箱子、烏龜說他問過鑰匙、門口沒看到巡邏車…）"></textarea>
       <button class="btn-primary" id="go">送出指控</button>
-      <pre class="md" id="verdict"></pre>
+      <div class="verdict-wrap" id="verdict"></div>
     </div>
   </div>
 

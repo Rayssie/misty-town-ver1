@@ -252,23 +252,398 @@ $("#btn-hist").onclick = () => {
   $("#modal-hist").classList.remove("hide");
 };
 
-$("#btn-notes").onclick = () => $("#modal-notes").classList.remove("hide");
-$("#mkn").onclick = async () => {
-  $("#notes").textContent = "整理中…";
-  const r = await post("/api/notes", { transcripts: log });
-  $("#notes").textContent = r.notes || r.error || "無法整理筆記";
+// ---------------- 偵探筆記：解析與翻頁筆記本渲染 ----------------
+const NOTE_TABS = [
+  { id: "overview", label: "總覽", icon: "📌" },
+  { id: "penguin", label: "企鵝" },
+  { id: "owl", label: "貓頭鷹" },
+  { id: "monkey", label: "猴子" },
+  { id: "turtle", label: "烏龜" },
+  { id: "rabbit", label: "兔子" }
+];
+
+const CHAR_ALIAS = [
+  ["penguin", /企鵝/],
+  ["owl", /貓頭鷹/],
+  ["monkey", /猴子/],
+  ["turtle", /烏龜/],
+  ["rabbit", /兔子/]
+];
+
+let lastNotesData = null;
+let curNoteTab = "overview";
+
+function resolveCharId(text) {
+  for (const [id, re] of CHAR_ALIAS) {
+    if (re.test(text)) return id;
+  }
+  return null;
+}
+
+function formatNoteInline(raw) {
+  let html = escapeHtml(raw);
+  // 粗體 **...**
+  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  // 時間點高亮（例如 20:40、21:00–21:30、21:00-21:30）
+  html = html.replace(/(\d{1,2}[:：]\d{2}(?:\s*[–\-~～]\s*\d{1,2}[:：]\d{2})?)/g, '<span class="nb-time">$1</span>');
+  // [[角色名]] 轉為可點擊角色標籤
+  html = html.replace(/\[\[([^\]]+)\]\]/g, (_, name) => {
+    const cid = resolveCharId(name);
+    if (cid) {
+      return `<button type="button" class="nb-ref" data-jump-char="${cid}">🔗 ${name}</button>`;
+    }
+    return `<span class="nb-ref">${name}</span>`;
+  });
+  return html;
+}
+
+function parseNotes(raw) {
+  const text = (raw || "").replace(/\r\n/g, "\n").trim();
+  const lines = text.split("\n");
+  const data = {
+    conflicts: [],
+    clues: [],
+    nextSteps: [],
+    chars: { penguin: [], owl: [], monkey: [], turtle: [], rabbit: [] }
+  };
+
+  let section = null;
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (/^##\s+/.test(trimmed) && /偵探筆記/.test(trimmed)) continue;
+
+    // 偵測 ### 標題
+    if (/^###?\s+/.test(trimmed)) {
+      const heading = trimmed.replace(/^#{1,6}\s+/, "").trim();
+      if (/矛盾/.test(heading)) {
+        section = "conflicts";
+      } else if (/線索/.test(heading)) {
+        section = "clues";
+      } else if (/下一步|建議/.test(heading)) {
+        section = "nextSteps";
+      } else {
+        const cid = resolveCharId(heading);
+        section = cid || null;
+      }
+      continue;
+    }
+
+    if (!section) continue;
+    const isSub = /^\s{2,}[-*•]/.test(rawLine);
+    const cleaned = trimmed.replace(/^[-*•]\s*/, "");
+    if (!cleaned) continue;
+
+    if (section === "conflicts") {
+      data.conflicts.push(cleaned);
+    } else if (section === "clues") {
+      data.clues.push(cleaned);
+    } else if (section === "nextSteps") {
+      data.nextSteps.push(cleaned);
+    } else if (data.chars[section]) {
+      data.chars[section].push({ text: cleaned, sub: isSub });
+    }
+  }
+  return data;
+}
+
+function isCharVisited(charId, data) {
+  if (log[charId] && log[charId].length > 0) return true;
+  const items = (data && data.chars[charId]) || [];
+  if (!items.length) return false;
+  return !items.every(it => /尚未訪談/.test(it.text));
+}
+
+function buildNotePageHtml(data, tabId) {
+  if (tabId === "overview") {
+    const conflictItems = data.conflicts.filter(c => !/^（?目前尚未發現矛盾/.test(c));
+    const conflictHtml = conflictItems.length
+      ? conflictItems.map(c => `<div class="nb-conflict-card">${formatNoteInline(c)}</div>`).join("")
+      : `<div class="nb-empty" style="padding:16px;">目前尚未發現證詞矛盾，繼續交叉訪談居民吧！</div>`;
+
+    const clueItems = data.clues.filter(c => !/^（?尚無/.test(c));
+    const clueHtml = clueItems.length
+      ? `<ul class="nb-list">${clueItems.map(c => `<li>${formatNoteInline(c)}</li>`).join("")}</ul>`
+      : `<div class="nb-empty" style="padding:14px;">尚未收集到具體線索。</div>`;
+
+    const nextHtml = data.nextSteps.length
+      ? `<ul class="nb-list">${data.nextSteps.map(c => `<li>${formatNoteInline(c)}</li>`).join("")}</ul>`
+      : `<div class="nb-empty" style="padding:14px;">比對現有矛盾後，就可以提出指控了！</div>`;
+
+    return `
+      <div class="nb-section">
+        <h4 class="nb-section-head">⚠️ 證詞矛盾</h4>
+        ${conflictHtml}
+      </div>
+      <div class="nb-section">
+        <h4 class="nb-section-head">🔎 線索清單</h4>
+        ${clueHtml}
+      </div>
+      <div class="nb-section">
+        <h4 class="nb-section-head">❓ 下一步建議</h4>
+        ${nextHtml}
+      </div>
+    `;
+  }
+
+  const c = CH[tabId];
+  const items = data.chars[tabId] || [];
+  const visited = isCharVisited(tabId, data);
+
+  const bodyHtml = !visited || !items.length
+    ? `<div class="nb-empty">尚未訪談「${escapeHtml(c.n)}」，先去和這位居民聊聊吧！</div>`
+    : `<ul class="nb-list">${items.map(it => `<li class="${it.sub ? "sub" : ""}">${formatNoteInline(it.text)}</li>`).join("")}</ul>`;
+
+  return `
+    <div class="nb-char-header">
+      <img src="${c.img}" alt="${escapeHtml(c.n)}">
+      <div>
+        <div class="nb-char-title">${escapeHtml(c.n)}</div>
+        <div class="nb-char-role">${escapeHtml(c.role)}</div>
+      </div>
+    </div>
+    ${bodyHtml}
+  `;
+}
+
+function renderNotebook(data, targetTab = "overview", flipDir = "") {
+  const wrap = $("#notes");
+  wrap.className = "";
+  curNoteTab = targetTab;
+
+  const tabsHtml = NOTE_TABS.map(t => {
+    const isActive = t.id === curNoteTab;
+    const unvisited = t.id !== "overview" && !isCharVisited(t.id, data);
+    const iconHtml = t.id === "overview"
+      ? `<span>${t.icon}</span>`
+      : `<img src="${CH[t.id].img}" alt="${t.label}">`;
+    return `<button type="button" class="nb-tab ${isActive ? "active" : ""} ${unvisited ? "unvisited" : ""}" data-note-tab="${t.id}">${iconHtml}<span>${t.label}</span></button>`;
+  }).join("");
+
+  const flipClass = flipDir === "next" ? "flip-next" : flipDir === "prev" ? "flip-prev" : "";
+  wrap.innerHTML = `
+    <div class="nb-tabs">${tabsHtml}</div>
+    <div class="nb-stage">
+      <div class="nb-page ${flipClass}" id="nb-page">
+        ${buildNotePageHtml(data, curNoteTab)}
+      </div>
+    </div>
+  `;
+
+  const switchTab = nextId => {
+    if (nextId === curNoteTab) return;
+    const oldIdx = NOTE_TABS.findIndex(t => t.id === curNoteTab);
+    const newIdx = NOTE_TABS.findIndex(t => t.id === nextId);
+    renderNotebook(data, nextId, newIdx > oldIdx ? "next" : "prev");
+  };
+
+  wrap.querySelectorAll("[data-note-tab]").forEach(btn => {
+    btn.onclick = () => switchTab(btn.dataset.noteTab);
+  });
+  wrap.querySelectorAll("[data-jump-char]").forEach(btn => {
+    btn.onclick = () => switchTab(btn.dataset.jumpChar);
+  });
+}
+
+$("#btn-notes").onclick = () => {
+  if (lastNotesData) {
+    renderNotebook(lastNotesData, curNoteTab);
+  }
+  $("#modal-notes").classList.remove("hide");
 };
+$("#mkn").onclick = async () => {
+  const wrap = $("#notes");
+  wrap.className = "nb-empty";
+  wrap.textContent = "📒 正在整理最新證詞…";
+  try {
+    const r = await post("/api/notes", { transcripts: log });
+    if (r.notes) {
+      lastNotesData = parseNotes(r.notes);
+      renderNotebook(lastNotesData, "overview", "next");
+    } else {
+      wrap.textContent = r.error || "無法整理筆記";
+    }
+  } catch (err) {
+    wrap.textContent = "連線失敗，無法整理筆記";
+  }
+};
+
+// ---------------- 指控結局解析與美編 ----------------
+const EVIDENCE_META = {
+  A: "企鵝 20:40 目擊猴子扛大箱子走向後門",
+  B: "烏龜證詞：猴子曾打聽鑰匙位置、兔子在旁打圓場",
+  C: "管理室鑰匙掛反／鎮公所後門微開",
+  E: "猴子失言說出鑰匙就掛在牌子旁邊",
+  F: "兔子宣稱停在門口巡邏，但烏龜 21:10 沒看到車",
+  G: "貓頭鷹 21:15 在反方向河邊看到兔子巡邏車"
+};
+
+function scoreToGrade(score) {
+  if (score >= 80) return "S";
+  if (score >= 60) return "A";
+  if (score >= 40) return "B";
+  if (score >= 20) return "C";
+  return "D";
+}
+
+function stripMd(s) {
+  return (s || "")
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/\*\*/g, "")
+    .replace(/^[-*•]\s*/, "")
+    .trim();
+}
+
+function parseVerdict(raw) {
+  const text = (raw || "").replace(/\r\n/g, "\n").trim();
+  const lines = text.split("\n");
+
+  // 1. 解析結局標題
+  let ending = "審判結果";
+  for (const line of lines) {
+    const clean = stripMd(line);
+    if (!clean) continue;
+    const m = clean.match(/^結局\s*[：:]\s*(.+)$/);
+    if (m) {
+      ending = m[1].trim();
+      break;
+    }
+    if (/^[🏆🥈🎲❌]/.test(clean) || /^##\s+/.test(line.trim())) {
+      ending = clean;
+      break;
+    }
+  }
+
+  // 2. 解析分數 (0-100)
+  let score = 0;
+  const scoreMatch = text.match(/(\d{1,3})\s*\/\s*100/);
+  if (scoreMatch) {
+    score = Math.max(0, Math.min(100, parseInt(scoreMatch[1], 10)));
+  }
+
+  // 3. 解析證據列表 (A, B, C, E, F, G)
+  const evOrder = ["A", "B", "C", "E", "F", "G"];
+  const evMap = {};
+  evOrder.forEach(code => {
+    evMap[code] = { code, label: EVIDENCE_META[code], valid: false, note: "" };
+  });
+
+  for (const line of lines) {
+    const clean = stripMd(line);
+    const m = clean.match(/^([ABCEFG])(?:[\s　：:｜|]+)(.+)$/);
+    if (m) {
+      const code = m[1];
+      const rest = m[2].trim();
+      const isMissing = /未被引用|未提及|缺漏|未取得|❌|無效|未引用/.test(rest);
+      const isValid = !isMissing && (/✅|有效|成立|已引用|符合|正確/.test(rest) || !/缺/.test(rest));
+      evMap[code].valid = isValid;
+      // 擷取括號內補充說明（若有）
+      const noteMatch = rest.match(/（([^）]+)）/);
+      if (noteMatch) evMap[code].note = noteMatch[1];
+    }
+  }
+
+  // 4. 解析真相揭曉區塊
+  let truth = "";
+  const truthIdx = lines.findIndex(l => /真相揭曉/.test(l));
+  if (truthIdx !== -1) {
+    const firstLine = stripMd(lines[truthIdx]).replace(/^真相揭曉\s*[：:]?\s*/, "").trim();
+    const restLines = [];
+    if (firstLine) restLines.push(firstLine);
+    for (let i = truthIdx + 1; i < lines.length; i++) {
+      const l = lines[i].trim();
+      if (/^(?:\*\*|###?\s*)?(?:給偵探的一句評語|偵探評語|>\s*偵探評語)/.test(l)) break;
+      restLines.push(stripMd(l));
+    }
+    truth = restLines.join("\n").trim();
+  }
+  if (!truth) {
+    truth = "主謀是猴子、共犯是兔子警察：猴子因欠攤位租金，20:40 扛箱子到鎮公所後門，21:00–21:30 兔子警察故意把巡邏車開往反方向幫忙放風，21:15 猴子潛入偷走布丁藏在自家倉庫，計畫明天清晨運去鄰鎮變賣平分。";
+  }
+
+  return {
+    ending,
+    score,
+    grade: scoreToGrade(score),
+    evidences: evOrder.map(code => evMap[code]),
+    truth
+  };
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderVerdict(raw) {
+  const data = parseVerdict(raw);
+  const evHtml = data.evidences.map(ev => `
+    <li class="verdict-ev-item ${ev.valid ? "valid" : ""}">
+      <span class="ev-mark ${ev.valid ? "ok" : "miss"}" aria-label="${ev.valid ? "有效證據" : "未引用"}">${ev.valid ? "✔" : "✖"}</span>
+      <div>
+        <span class="ev-code">${ev.code}</span>${escapeHtml(ev.label)}${ev.note ? `<span class="ev-note">（${escapeHtml(ev.note)}）</span>` : ""}
+      </div>
+    </li>
+  `).join("");
+
+  $("#verdict").innerHTML = `
+    <div class="verdict-panel">
+      <div class="verdict-hero">
+        <div class="verdict-ending">${escapeHtml(data.ending)}</div>
+        <div class="verdict-grade">${data.grade}</div>
+      </div>
+
+      <div class="verdict-section-title">證據檢核</div>
+      <ul class="verdict-ev-list">${evHtml}</ul>
+
+      <div class="verdict-truth-box hide" id="verdict-truth-box">
+        <h4>🔍 真相揭曉</h4>
+        <div>${escapeHtml(data.truth)}</div>
+      </div>
+
+      <div class="verdict-actions">
+        <button type="button" class="btn-truth-card" id="btn-reveal-truth">點我查看真相</button>
+        <button type="button" class="btn-replay" id="btn-replay">再玩一次</button>
+      </div>
+    </div>
+  `;
+
+  $("#btn-reveal-truth").onclick = () => {
+    const box = $("#verdict-truth-box");
+    const hidden = box.classList.toggle("hide");
+    $("#btn-reveal-truth").textContent = hidden ? "點我查看真相" : "隱藏真相";
+    if (!hidden) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  $("#btn-replay").onclick = () => {
+    isSaved = false;
+    localStorage.removeItem("misty_log");
+    sessionStorage.clear();
+    window.location.reload();
+  };
+}
 
 $("#btn-accuse").onclick = () => $("#modal-accuse").classList.remove("hide");
 $("#go").onclick = async () => {
-  $("#verdict").textContent = "審判中…";
-  const r = await post("/api/accuse", {
-    suspect: $("#sus").value,
-    accomplice: $("#accom").value,
-    reason: $("#why").value,
-    transcripts: log
-  });
-  $("#verdict").textContent = r.verdict || r.error || "無法取得判決";
+  $("#verdict").innerHTML = `<div class="verdict-loading">⚖️ 審判中…</div>`;
+  try {
+    const r = await post("/api/accuse", {
+      suspect: $("#sus").value,
+      accomplice: $("#accom").value,
+      reason: $("#why").value,
+      transcripts: log
+    });
+    if (r.verdict) {
+      renderVerdict(r.verdict);
+    } else {
+      $("#verdict").innerHTML = `<div class="verdict-loading">${escapeHtml(r.error || "無法取得判決")}</div>`;
+    }
+  } catch (err) {
+    $("#verdict").innerHTML = `<div class="verdict-loading">連線失敗，請稍後再試</div>`;
+  }
 };
 
 // ---------------- 啟動偵測引擎 ----------------
