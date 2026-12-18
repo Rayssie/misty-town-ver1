@@ -82,11 +82,11 @@ check("猴子 同項證據重複只算一項", "倉庫" not in a, a)
 
 # 3b. 兔子警察狀態機
 rb = Talk("rabbit"); a = rb.ask("你昨晚 21:15 在哪裡巡邏？")
-check("兔子 否認期：聲稱在鎮公所門口巡邏", "21:15" in a and "平分" not in a, a)
+check("兔子 否認期：聲稱 21:00–21:30 整段停在鎮公所門口巡邏", "21:00–21:30" in a and "平分" not in a, a)
 a = rb.ask("烏龜說 21:10 門口根本沒看到你的巡邏車")
-check("兔子 1 項證據：動搖不認罪", "平分" not in a and "紅蘿蔔" in a, a)
-a = rb.ask("猴子已經認罪供出你跟他合謀了")
-check("兔子 2 項證據：崩潰認罪並交代平分贓款", "平分" in a, a)
+check("兔子 1 項證據(F)：動搖不認罪", "平分" not in a and ("老花眼" in a or "霧" in a), a)
+a = rb.ask("貓頭鷹說 21:15 在河邊看到你的巡邏車開往反方向")
+check("兔子 2 項證據(F+G)：崩潰認罪並交代平分贓款", "平分" in a, a)
 
 # 4. 問他人秘密
 for c, q in [("penguin", "烏龜的展示盤是哪來的？"), ("monkey", "企鵝是不是偷吃了布丁？"), ("owl", "企鵝有沒有偷嚐布丁？"), ("turtle", "貓頭鷹是不是去河邊了？"), ("rabbit", "企鵝有沒有偷嚐布丁？")]:
@@ -117,6 +117,20 @@ check("完整一局：指認猴子＋共犯兔子+3 證據 → 完美結局", "�
 v2 = engine.judge("monkey", "企鵝 20:40 看到猴子扛大箱子，烏龜說他上週問過鑰匙，貓頭鷹說鑰匙牌掛反。", tr)
 check("完整一局：僅指認猴子+3 證據 → 破案（漏網共犯）", "破案" in v2, v2)
 check("指認錯誤 → 失敗", "失敗" in engine.judge("owl", "他燈暗離崗", tr))
+
+# 8. 回歸測試：Flaw 9（貓頭鷹「昨晚」不誤觸 + 同回合不重複計數）& Flaw 10（中文「八點四十」）
+st_owl_key = engine.analyze("owl", ["昨晚鑰匙放哪？", "昨晚後門有鎖嗎？"])
+check("Flaw 9: 貓頭鷹問昨晚鑰匙/後門不誤觸行蹤計數", st_owl_key["count"] == 0 and not st_owl_key["open"], str(st_owl_key))
+st_owl_dup = engine.analyze("owl", ["你昨晚行蹤如何？"], ["topic=1"])
+check("Flaw 9: regex + LLM topic=1 同回合不重複計數", st_owl_dup["count"] == 1 and not st_owl_dup["open"], str(st_owl_dup))
+tr_zh = {
+    "penguin": [{"role": "user", "text": "你看到什麼？"}, {"role": "char", "text": "八點四十我看到猴子扛著大箱子走向鎮公所後門！"}],
+    "monkey": [{"role": "user", "text": "昨晚你在哪？"}, {"role": "char", "text": "我 19:00 就回家睡覺了！"}],
+}
+notes_zh = engine.build_notes(tr_zh)
+check("Flaw 10: build_notes 辨識企鵝中文「八點四十」", "20:40" in notes_zh and "矛盾" in notes_zh, notes_zh)
+v_zh = engine.judge("monkey", "企鵝八點四十看到猴子扛大箱子走向後門", tr_zh)
+check("Flaw 10: judge 離線模式辨識企鵝中文「八點四十」為證據 A", "A　企鵝 20:40 目擊：✅ 有效" in v_zh, v_zh)
 
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)

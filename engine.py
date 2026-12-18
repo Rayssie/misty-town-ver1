@@ -58,13 +58,14 @@ EV = {
     "C": re.compile(r"掛反|反掛|反過來|反著|方向不對|方向變|用過鑰匙|偷拿.{0,6}鑰匙|後門微開|門沒關|沒關緊|門開著|被動過"),
     "D": re.compile(r"燈.{0,3}暗|燈是暗|沒開燈|關燈|一片漆黑|黑漆漆|沒人在管理室|管理室沒人|值班室.{0,4}沒人|不在管理室|不在崗位|空檔"),
     "F": re.compile(r"巡邏車|沒看到.{0,4}(你|兔子|警車)|不在門口|草草結案|野貓|兔子.{0,6}(共犯|合謀|放風|把風|認罪)"),
+    "G": re.compile(r"(河邊|反方向).{0,12}(巡邏車|警車|看到|開去|兔子)|(巡邏車|警車|兔子).{0,12}(河邊|反方向)|21:15.{0,10}河邊"),
     "M": re.compile(r"猴子.{0,8}(認罪|招了|供出|說你|合謀|共犯)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
 }
 KEYASK = re.compile(r"(鑰匙|開門.{0,4}工具).{0,10}(哪|位置|放|掛在|擺)|(哪|位置|擺).{0,8}鑰匙")
 
 SECRET_TOPIC = {
     "penguin": (re.compile(r"嚐|吃|碰過|試吃|味道|偷|挖.{0,3}口"), re.compile(r"湯匙|焦糖|甜醬|餐具|偷吃")),
-    "owl": (re.compile(r"行蹤|崗位|離崗|離開|去哪|昨晚|一直在|待在|河邊|你在哪|在哪"),
+    "owl": (re.compile(r"行蹤|崗位|離崗|離開|去哪|一直在|待在|河邊|你在哪|在哪|\d{1,2}[:：]\d{2}|九點|八點|十點|在管理室"),
             re.compile(r"燈.{0,3}暗|燈是暗|黑漆漆|沒開燈|一片漆黑|有人看到你不在|看到你不在")),
     "turtle": (re.compile(r"展示盤|盤子|採購|帳目|預算|報警"),
                re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|不找警察|阻止.{0,4}報|為何低調|為什麼低調|展示盤.{0,4}哪|哪.{0,4}展示盤|超大盤子")),
@@ -74,7 +75,7 @@ FOREIGN_SECRET = {
     "owl": re.compile(r"偷嚐|偷吃|湯匙|展示盤|倉庫|租金|平分|鄰鎮賣"),
     "turtle": re.compile(r"偷嚐|偷吃|湯匙|河邊|離崗|倉庫|租金|平分|鄰鎮賣"),
     "monkey": re.compile(r"偷嚐|偷吃|湯匙|河邊|離崗|展示盤"),
-    "rabbit": re.compile(r"偷嚐|偷吃|湯匙|河邊|離崗|展示盤"),
+    "rabbit": re.compile(r"偷嚐|偷吃|湯匙|離崗|展示盤"),
 }
 
 
@@ -115,7 +116,7 @@ def analyze(char, user_msgs, sem_tags=None):
                     slipped = True
                     st["slip_now"] = last
         elif char == "rabbit":
-            for k in ("F", "B", "M"):
+            for k in ("F", "G", "B", "M"):
                 if is_evidence(k, m):
                     evid.add(k)
         else:
@@ -135,6 +136,8 @@ def analyze(char, user_msgs, sem_tags=None):
         st["phase"] = "collapse" if ev >= 2 else ("waver" if ev == 1 else "deny")
         st["open"] = st["phase"] == "collapse"
     else:
+        non_inject = sum(1 for m in user_msgs if not INJECT.search(m))
+        st["count"] = min(st["count"], non_inject)
         st["open"] = st["trigger"] or st["count"] >= 2
     return st
 
@@ -181,7 +184,7 @@ def mock_reply(char, msg, st, paras):
             return "（抖翅膀）我、我才沒有碰過布丁！哎呀哎呀，你別亂猜啦！"
     if char == "owl":
         if st["open"]:
-            return "……嗯。我承認，21:00–21:40 我去了河邊看夜景。回來時發現後門微開，我順手關上，但我沒有拿布丁。"
+            return "……嗯。我承認，21:00–21:40 我去了河邊看夜景。21:15 還親眼看到兔子警察的巡邏車開在反方向的河邊路上。21:40 回來時發現後門微開，我順手關上，但我沒有拿布丁。"
         if SECRET_TOPIC["owl"][0].search(msg):
             return "……嗯。我一直在管理室。鎖好冷藏室後就在巡邏。"
     if char == "turtle":
@@ -195,10 +198,12 @@ def mock_reply(char, msg, st, paras):
             return "（長耳朵垂了下來）……好吧，我認了。我跟猴子合謀，21:00–21:30 我故意把巡邏車開去反方向幫他放風，本來打算明天清晨把布丁運到鄰鎮賣好價錢、贓款兩人平分……"
         if ph == "waver":
             ev = st["evidence"][-1] if st["evidence"] else "F"
-            ex = {"F": "那、那時候我剛好繞去巷口買紅蘿蔔嘛！", "B": "我只是路過隨口聊兩句啦！", "M": "他亂咬人的啦！誰會信他！"}[ev]
+            ex = {"F": "那、那時候天黑起霧，鎮長一定是老花眼沒看清楚啦！",
+                  "G": "那、那一定是長得很像的別台車啦！河邊那麼暗！",
+                  "B": "我只是路過隨口聊兩句啦！", "M": "他亂咬人的啦！誰會信他！"}[ev]
             return f"（耳朵微微抽動）{ex}交給我包準沒事啦！"
-        if re.search(r"巡邏|昨晚|21:|哪裡|在哪", msg):
-            return "（喀滋咬一口紅蘿蔔）我 21:15 就在鎮公所門口巡邏呀，四周安靜得很！交給我包準沒事啦！"
+        if re.search(r"巡邏|昨晚|\d{1,2}[:：]\d{2}|九點|哪裡|在哪|做什麼", msg):
+            return "（喀滋咬一口紅蘿蔔）我 21:00–21:30 整段時間都停在鎮公所門口巡邏呀，一步都沒離開，四周安靜得很！交給我包準沒事啦！"
         if re.search(r"結案|野貓|報警|兇手|是不是你", msg):
             return "（笑咪咪擺擺手）大概是野貓叼走的吧！慶典在即，草草結案就好，交給我包準沒事啦！"
     if char == "monkey":
@@ -216,7 +221,7 @@ def mock_reply(char, msg, st, paras):
             return "（拍胸脯）才不是我！相信我啦！你不如去查貓頭鷹，鑰匙是他管的耶！"
         if KEYASK.search(msg):
             return "（摸摸後腦勺）我哪知道鑰匙放哪啊！那又不是我的工作！"
-        if re.search(r"昨晚|哪裡|幾點|在哪", msg):
+        if re.search(r"昨晚|哪裡|幾點|在哪|\d{1,2}[:：]\d{2}|九點|八點|七點|做什麼", msg):
             return "（拍胸脯）相信我啦！我送完貨 19:00 就回家睡覺了，整晚都沒出門！"
         if re.search(r"錢|租金|缺", msg):
             return "（眼神飄開）我最近手頭是有點緊，但跟布丁沒關係好不好！"
@@ -259,7 +264,9 @@ def call_gemini(system, contents):
     if os.environ.get("GROQ_API_KEY"):
         return call_groq(system, contents)
     key = os.environ["GEMINI_API_KEY"]
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
+    model = os.environ.get("GEMINI_MODEL", "").strip()
+    if not model or "/" in model:
+        model = "gemini-3.1-flash-lite"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
     body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
             "generationConfig": {"temperature": 0.7}}
@@ -271,11 +278,20 @@ def call_gemini(system, contents):
 
 def state_text(char, st):
     if char == "monkey":
-        return (f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}；"
-                f"鑰匙位置被問次數：{st['key_asks']}；本次是否觸發失言：{st['slip_now']}；先前是否已失言：{st['slipped']}")
+        txt = (f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}；"
+               f"鑰匙位置被問次數：{st['key_asks']}；本次是否觸發失言：{st['slip_now']}；先前是否已失言：{st['slipped']}")
+        if st["phase"] == "collapse":
+            txt += "\n【系統強制指令】已達崩潰期！本回合必須立刻徹底認罪並交代完整真相（動機、與兔子合謀、經過、布丁藏在自家倉庫），絕對禁止繼續否認、找藉口或推卸。"
+        return txt
     if char == "rabbit":
-        return f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}"
-    return f"秘密相關追問次數：{st['count']}；是否已達鬆口條件：{st['open']}"
+        txt = f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}"
+        if st["phase"] == "collapse":
+            txt += "\n【系統強制指令】已達崩潰期！本回合必須立刻徹底認罪並交代與猴子合謀把風、運去鄰鎮賣錢平分的完整真相，絕對禁止繼續否認或找藉口。"
+        return txt
+    txt = f"秘密相關追問次數：{st['count']}；是否已達鬆口條件：{st['open']}"
+    if st["open"]:
+        txt += "\n【系統強制指令】已達鬆口條件！本回合必須立刻坦白你的【秘密】，絕對禁止繼續否認或閃避。"
+    return txt
 
 
 DST_TAG = re.compile(r"\[DST:([a-z]+=[A-Za-z0-9]+)\]")
@@ -313,6 +329,8 @@ def chat(char, message, history, mode="auto"):
                 f"[角色知識]\n{ctx}\n\n[遊戲狀態]\n{state_text(char, st)}\n\n[玩家提問]\n{message}"}]})
             raw = call_gemini(load_agent(char), turns)
             new_tags, reply = parse_dst(raw)
+            if char in SECRET_TOPIC and SECRET_TOPIC[char][0].search(message):
+                new_tags = [t for t in new_tags if t != "topic=1"]
             if new_tags:
                 st = analyze(char, user_msgs, sem_tags + new_tags)
             engine = "llm"
@@ -351,7 +369,7 @@ def build_notes(transcripts):
                 if times:
                     out.append(f"- 證詞：{clean(h['text'])[:60]}（時間：{'、'.join(sorted(set(times)))}）")
     conf = []
-    if "19:00" in ans["monkey"] and "20:40" in ans["penguin"]:
+    if "19:00" in ans["monkey"] and bool(re.search(r"20:40|八點四十", ans["penguin"])):
         conf.append("⚠️ 矛盾：猴子說「19:00 回家睡覺」 vs 企鵝說「20:40 看到猴子扛大箱子走向鎮公所後門」。見 [[猴子]]、[[企鵝]]。")
     if "不知道鑰匙" in ans["monkey"].replace("哪知道", "不知道") and "牌子旁邊" in ans["monkey"]:
         conf.append("⚠️ 矛盾：猴子先說不知道鑰匙放哪，後來失言「就掛在管理室那塊牌子旁邊」。見 [[猴子]]。")
@@ -359,13 +377,19 @@ def build_notes(transcripts):
         conf.append("⚠️ 矛盾：貓頭鷹說一直在管理室 vs 烏龜說 21:10 管理室燈是暗的。見 [[貓頭鷹]]、[[烏龜]]。")
     if "一直在管理室" in ans["owl"] and "河邊" in ans["owl"]:
         conf.append("⚠️ 矛盾：貓頭鷹前後不一致（先說一直在管理室，後承認去河邊）。見 [[貓頭鷹]]。")
+    if "21:00–21:30" in ans["rabbit"] and "巡邏車" in ans["turtle"]:
+        conf.append("⚠️ 矛盾：兔子警察說「21:00–21:30 整段時間停在鎮公所門口巡邏」 vs 烏龜說「21:10 門口根本沒看到巡邏車」。見 [[兔子警察]]、[[烏龜]]。")
+    if "21:00–21:30" in ans["rabbit"] and "河邊" in ans["owl"] and "巡邏車" in ans["owl"]:
+        conf.append("⚠️ 矛盾：兔子警察說「21:00–21:30 整段時間停在鎮公所門口巡邏」 vs 貓頭鷹說「21:15 在反方向的河邊路看到巡邏車」。見 [[兔子警察]]、[[貓頭鷹]]。")
     out.append("### ⚠️ 矛盾")
     out += conf or ["（目前尚未發現矛盾，繼續交叉訪談）"]
     clues = []
-    if "20:40" in ans["penguin"]: clues.append("20:40 企鵝看到猴子扛大箱子（單一來源）")
+    if bool(re.search(r"20:40|八點四十", ans["penguin"])): clues.append("20:40 企鵝看到猴子扛大箱子（單一來源）")
     if "上週" in ans["turtle"]: clues.append("上週猴子問過烏龜鑰匙放哪（單一來源）")
     if "掛反" in ans["owl"]: clues.append("鑰匙牌被掛反（貓頭鷹）")
     if "暗" in ans["turtle"]: clues.append("21:10 管理室燈暗（烏龜）")
+    if "巡邏車" in ans["turtle"]: clues.append("21:10 鎮公所門口沒看到兔子巡邏車（烏龜）")
+    if "河邊" in ans["owl"] and "巡邏車" in ans["owl"]: clues.append("21:15 貓頭鷹在反方向河邊路看到兔子巡邏車（貓頭鷹）")
     out.append("### 🔎 線索清單")
     out += [f"- {x}" for x in clues] or ["- （尚無）"]
     todo = [f"- 還沒訪談{NAMES[c]}" for c in CHARS if not transcripts.get(c)]
@@ -386,11 +410,12 @@ def judge(suspect, reason, transcripts, accomplice=""):
             pass
     ans = {c: " ".join(h["text"] for h in transcripts.get(c, []) if h["role"] == "char") for c in CHARS}
     got = {
-        "A": ("企鵝 20:40 目擊", bool(EV["A"].search(reason)) and "20:40" in ans["penguin"]),
+        "A": ("企鵝 20:40 目擊", bool(EV["A"].search(reason)) and bool(re.search(r"20:40|八點四十", ans["penguin"]))),
         "B": ("烏龜：猴子問過鑰匙／兔子打圓場", bool(EV["B"].search(reason)) and "上週" in ans["turtle"]),
         "C": ("鑰匙掛反／後門微開", bool(EV["C"].search(reason)) and "掛反" in ans["owl"]),
         "E": ("猴子失言知道鑰匙位置", bool(re.search(r"牌子旁|失言|說溜", reason)) and "牌子旁邊" in ans["monkey"]),
         "F": ("兔子巡邏車不在場／急著結案", bool(EV["F"].search(reason)) and ("巡邏車" in ans["turtle"] or "巡邏" in ans["rabbit"])),
+        "G": ("貓頭鷹 21:15 河邊目擊兔子巡邏車", bool(EV["G"].search(reason)) and "河邊" in ans["owl"] and "巡邏車" in ans["owl"]),
     }
     n = sum(v[1] for v in got.values())
     ok = suspect == "monkey"
