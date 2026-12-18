@@ -271,7 +271,12 @@ const CHAR_ALIAS = [
 ];
 
 let lastNotesData = null;
+let lastNotesKey = "";
 let curNoteTab = "overview";
+
+function getNotesCacheKey() {
+  return Object.keys(log).sort().map(c => `${c}:${log[c].length}`).join("|");
+}
 
 function resolveCharId(text) {
   for (const [id, re] of CHAR_ALIAS) {
@@ -453,12 +458,18 @@ $("#btn-notes").onclick = () => {
 };
 $("#mkn").onclick = async () => {
   const wrap = $("#notes");
+  const key = getNotesCacheKey();
+  if (lastNotesData && lastNotesKey === key) {
+    renderNotebook(lastNotesData, curNoteTab);
+    return;
+  }
   wrap.className = "nb-empty";
   wrap.textContent = "📒 正在整理最新證詞…";
   try {
     const r = await post("/api/notes", { transcripts: log });
     if (r.notes) {
       lastNotesData = parseNotes(r.notes);
+      lastNotesKey = key;
       renderNotebook(lastNotesData, "overview", "next");
     } else {
       wrap.textContent = r.error || "無法整理筆記";

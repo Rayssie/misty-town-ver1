@@ -7,10 +7,19 @@ import engine
 
 WEB = os.path.join(engine.ROOT, "web")
 
+# 自動載入 .env（去 BOM，僅補齊尚未設定的環境變數）
+_env_path = os.path.join(engine.ROOT, ".env")
+if os.path.isfile(_env_path):
+    with open(_env_path, encoding="utf-8-sig") as _f:
+        for _line in _f:
+            _line = _line.strip()
+            if "=" in _line and not _line.startswith("#"):
+                _k, _v = _line.split("=", 1)
+                os.environ.setdefault(_k.strip(), _v.strip())
 
 HITS = collections.defaultdict(collections.deque)  # 每 IP 每分鐘限流
-LIMIT = int(os.environ.get("RATE_LIMIT", "12"))
-GLOBAL_LIMIT = int(os.environ.get("GLOBAL_LIMIT", "25"))
+LIMIT = int(os.environ.get("RATE_LIMIT", "30"))
+GLOBAL_LIMIT = int(os.environ.get("GLOBAL_LIMIT", "60"))
 
 
 class H(BaseHTTPRequestHandler):
@@ -54,11 +63,12 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
-        q = HITS[ip]; now = time.time()
-        while q and now - q[0] > 60: q.popleft()
-        if len(q) >= LIMIT or sum(len(v) for v in HITS.values()) > GLOBAL_LIMIT:
-            return self.send(429, json.dumps({"error": "請求太頻繁,請稍後再試"}, ensure_ascii=False))
-        q.append(now)
+        if self.path != "/api/notes":
+            q = HITS[ip]; now = time.time()
+            while q and now - q[0] > 60: q.popleft()
+            if len(q) >= LIMIT or sum(len(v) for v in HITS.values()) > GLOBAL_LIMIT:
+                return self.send(429, json.dumps({"error": "請求太頻繁,請稍後再試"}, ensure_ascii=False))
+            q.append(now)
         d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         try:
             if self.path == "/api/chat":

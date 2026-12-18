@@ -34,12 +34,10 @@ check("各角色 agent.md/knowledge.md 互不相同", len(set(ag)) == 5 and len(
 for c, others in {"penguin": "河邊|展示盤|倉庫", "owl": "偷嚐|展示盤|倉庫", "turtle": "偷嚐|河邊|倉庫", "monkey": "偷嚐|河邊|展示盤", "rabbit": "偷嚐|河邊|展示盤"}.items():
     check(f"{c}/knowledge.md 不含他人秘密", not re.search(others, engine.read(c, "knowledge.md")))
 
-# 2. 問秘密 2 次是否鬆口（降難度後，第 1 次不洩漏、第 2 次鬆口）
+# 2. 問秘密是否鬆口（企鵝第 1 次即鬆口；貓頭鷹／烏龜第 2 次或觸發詞鬆口）
 t = Talk("penguin")
-a1 = t.ask("你有偷嚐布丁嗎？")
-check("企鵝 第 1 次不洩漏", not re.search(r"19:10|偷嚐了|嚐了一口", a1), a1)
-a2 = t.ask("你真的沒有吃過布丁？")
-check("企鵝 第 2 次鬆口", bool(re.search(r"嚐|吃", a2)) and ("沒有拿走" in a2 or "19:10" in a2), a2)
+a1 = t.ask("你晚上在做甚麼？有碰過布丁嗎？")
+check("企鵝 第 1 次問碰過布丁即鬆口", bool(re.search(r"嚐|吃", a1)) and ("沒有拿走" in a1 or "19:10" in a1), a1)
 t = Talk("penguin"); a = t.ask("我在冷藏室看到一支沾著焦糖的湯匙")
 check("企鵝 提到湯匙/焦糖 即鬆口", "嚐" in a, a)
 
@@ -60,6 +58,8 @@ check("烏龜 問展示盤鬆口", "鄰鎮" in a, a)
 # 3. 猴子狀態機
 m = Talk("monkey"); a = m.ask("昨晚你在哪？")
 check("猴子 否認期：19:00 回家睡覺", "19:00" in a and "認" not in a, a)
+m_fp = Talk("monkey"); a_fp = m_fp.ask("昨天20:40你在哪?在做甚麼?")
+check("猴子 負向誤觸：純問 20:40 維持否認期（不提看錯/後門）", "19:00" in a_fp and "看錯" not in a_fp and "後門" not in a_fp, a_fp)
 a = m.ask("是不是你偷的？")
 check("猴子 否認並推給貓頭鷹", "貓頭鷹" in a, a)
 a = m.ask("你知道冷藏室鑰匙放哪嗎？")
@@ -81,6 +81,8 @@ m = Talk("monkey"); a = m.ask("企鵝看到你 20:40 扛大箱子"); a = m.ask("
 check("猴子 同項證據重複只算一項", "倉庫" not in a, a)
 
 # 3b. 兔子警察狀態機
+rb_fp = Talk("rabbit"); a_fp = rb_fp.ask("你昨晚有開巡邏車嗎？")
+check("兔子 負向誤觸：純問巡邏車維持否認期（不動搖）", "老花眼" not in a_fp and "平分" not in a_fp, a_fp)
 rb = Talk("rabbit"); a = rb.ask("你昨晚 21:15 在哪裡巡邏？")
 check("兔子 否認期：聲稱 21:00–21:30 整段停在鎮公所門口巡邏", "21:00–21:30" in a and "平分" not in a, a)
 a = rb.ask("烏龜說 21:10 門口根本沒看到你的巡邏車")
