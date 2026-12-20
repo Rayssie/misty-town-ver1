@@ -224,40 +224,60 @@
       padding: 0;
     }
 
+    /* Top Navigation Bar (prevents overlap between tools and switcher) */
+    .top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
     /* Top-Center Character Switcher */
     .top-switcher {
-      position: absolute;
-      top: 14px;
-      left: 50%;
-      transform: translateX(-50%);
       display: flex;
-      gap: 8px;
-      padding: 6px 10px;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
       background: rgba(12, 19, 30, 0.78);
       border: 1px solid rgba(230, 190, 106, 0.38);
       border-radius: 999px;
       backdrop-filter: blur(8px);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      z-index: 20;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .top-switcher::-webkit-scrollbar { display: none; }
     .sw-btn {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       border: 1.5px solid transparent;
       background: rgba(255, 255, 255, 0.06);
       color: #dbe6ee;
       border-radius: 999px;
-      padding: 4px 12px 4px 6px;
+      padding: 4px 10px 4px 5px;
       cursor: pointer;
       font-family: inherit;
       font-size: 13px;
       transition: all 0.18s;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .sw-btn img {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       object-fit: contain;
       border-radius: 50%;
       background: rgba(255, 255, 255, 0.12);
@@ -272,22 +292,17 @@
 
     /* Top-Left Utility Bar */
     .top-tools {
-      position: absolute;
-      top: 16px;
-      left: 16px;
       display: flex;
+      align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
-      z-index: 20;
+      flex-shrink: 0;
     }
     /* Top-Right Action Bar (Accuse & Save) */
     .top-tools-right {
-      position: absolute;
-      top: 16px;
-      right: 16px;
       display: flex;
+      align-items: center;
       gap: 6px;
-      z-index: 20;
+      flex-shrink: 0;
     }
     .tool-btn {
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -300,10 +315,37 @@
       font-family: inherit;
       backdrop-filter: blur(6px);
       transition: background 0.18s, border-color 0.18s;
+      white-space: nowrap;
     }
     .tool-btn:hover {
       background: rgba(230, 190, 106, 0.24);
       border-color: var(--gold);
+    }
+    @media (max-width: 1320px) {
+      .sw-btn {
+        padding: 3px 8px 3px 4px;
+        font-size: 12px;
+        gap: 4px;
+      }
+      .sw-btn img {
+        width: 24px;
+        height: 24px;
+      }
+      .tool-btn {
+        padding: 5px 9px;
+        font-size: 12px;
+      }
+    }
+    @media (max-width: 1180px) {
+      .top-tools { order: 1; }
+      .top-tools-right { order: 2; }
+      .top-switcher {
+        order: 3;
+        flex: 0 0 auto;
+        margin: 0 auto;
+        width: fit-content;
+      }
+      .clue-toast { top: 110px; }
     }
 
     /* Top-Right "新線索!" Alert (positioned below top-right buttons) */
@@ -959,6 +1001,46 @@
       border-color: var(--teal);
       transform: translateY(-1px);
     }
+    .nb-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 8px 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(230, 190, 106, 0.35);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .nb-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #e4ecf2;
+    }
+    .nb-table th,
+    .nb-table td {
+      padding: 8px 11px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      vertical-align: top;
+    }
+    .nb-table th:last-child,
+    .nb-table td:last-child {
+      border-right: none;
+    }
+    .nb-table thead th {
+      background: rgba(230, 190, 106, 0.16);
+      color: var(--gold-soft);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .nb-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .nb-table tbody tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.025);
+    }
   </style>
 </head>
 <body>
@@ -988,21 +1070,24 @@
 
     <!-- 3. AVG DIALOGUE SCREEN -->
     <section id="screen-dialogue" class="screen hide">
-      <!-- Top-Left Utilities -->
-      <div class="top-tools">
-        <button class="tool-btn" id="btn-roster">👥 角色一覽</button>
-        <button class="tool-btn" id="btn-hist">📜 對話紀錄</button>
-        <button class="tool-btn" id="btn-notes">📒 偵探筆記</button>
-      </div>
+      <!-- Top Navigation Bar -->
+      <header class="top-bar">
+        <!-- Top-Left Utilities -->
+        <div class="top-tools">
+          <button class="tool-btn" id="btn-roster">👥 角色一覽</button>
+          <button class="tool-btn" id="btn-hist">📜 對話紀錄</button>
+          <button class="tool-btn" id="btn-notes">📒 偵探筆記</button>
+        </div>
 
-      <!-- Top-Center Character Switcher -->
-      <div class="top-switcher" id="top-switcher"></div>
+        <!-- Top-Center Character Switcher -->
+        <div class="top-switcher" id="top-switcher"></div>
 
-      <!-- Top-Right Actions (Accuse & Save) -->
-      <div class="top-tools-right">
-        <button class="tool-btn" id="btn-accuse">⚖️ 指控</button>
-        <button class="tool-btn" id="saveBtn">💾 存檔</button>
-      </div>
+        <!-- Top-Right Actions (Accuse & Save) -->
+        <div class="top-tools-right">
+          <button class="tool-btn" id="btn-accuse">⚖️ 指控</button>
+          <button class="tool-btn" id="saveBtn">💾 存檔</button>
+        </div>
+      </header>
 
       <!-- Top-Right New Clue Toast -->
       <div class="clue-toast" id="clue-toast">新線索!</div>

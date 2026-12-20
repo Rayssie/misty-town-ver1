@@ -24,7 +24,7 @@ def load_paragraphs(c):
     out = []
     for block in re.split(r"\n\s*\n", read(c, "knowledge.md")):
         block = block.strip()
-        m = re.match(r"【(背景|公開|我知道的|秘密)】(.*)", block, re.S)
+        m = re.match(r"【(背景|公開|我知道的|被動防禦|秘密)】(.*)", block, re.S)
         if m:
             out.append((m.group(1), m.group(2).strip()))
     return out
@@ -58,7 +58,7 @@ EV = {
     "B": re.compile(r"(問過|上週|打聽|探聽|問.{0,4}烏龜|問.{0,4}鎮長).{0,12}(鑰匙|冷藏室|開門)|鑰匙.{0,10}(問過|上週|打聽|探聽)|管理員不在|沒人顧|打圓場"),
     "C": re.compile(r"掛反|反掛|反過來|反著|方向不對|方向變|用過鑰匙|偷拿.{0,6}鑰匙|後門微開|門沒關|沒關緊|門開著|被動過"),
     "D": re.compile(r"燈.{0,3}[暗黯]|燈是[暗黯]|沒開燈|關燈|一片漆黑|黑漆漆|沒人在管理室|管理室沒人|值班室.{0,4}沒人|不在管理室|不在崗位|空檔"),
-    "F": re.compile(r"(沒看到|沒見著|沒有|不見|不在).{0,8}(你|兔子|巡邏車|警車)|(巡邏車|警車).{0,6}(不在|沒在|沒看到|沒見著)|不在門口|兔子.{0,6}(共犯|合謀|放風|把風|認罪)"),
+    "F": re.compile(r"(沒看到|沒有看見|沒看見|沒見著|沒有|不見|不在).{0,8}(你|兔子|巡邏車|警車)|(巡邏車|警車).{0,6}(不在|沒在|沒看到|沒有看見|沒看見|沒見著)|不在門口|兔子.{0,6}(共犯|合謀|放風|把風|認罪)"),
     "K": re.compile(r"草草結案|急著.{0,4}結案|推給野貓|說.{0,4}野貓|野貓叼走"),
     "G": re.compile(r"(河邊|反方向).{0,12}(巡邏車|警車|看到|開去|兔子)|(巡邏車|警車|兔子).{0,12}(河邊|反方向)|21:15.{0,10}河邊"),
     "M": re.compile(r"猴子.{0,8}(認罪|招了|供出|說你|合謀|共犯)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
@@ -68,7 +68,7 @@ KEYASK = re.compile(r"(鑰匙|開門.{0,4}工具).{0,10}(哪|位置|放|掛在|�
 SECRET_TOPIC = {
     "penguin": (re.compile(r"嚐|吃|碰過|試吃|味道|偷|挖.{0,3}口|你沒有|你沒"), re.compile(r"湯匙|焦糖|甜醬|餐具|偷吃")),
     "owl": (re.compile(r"行蹤|崗位|離崗|離開|去哪|一直在|待在|河邊|你在哪|在哪|\d{1,2}[:：]\d{2}|九點|八點|十點|在管理室"),
-            re.compile(r"燈.{0,3}[暗黯]|燈是[暗黯]|黑漆漆|沒開燈|一片漆黑|有人看到你不在|看到你不在")),
+            re.compile(r"燈.{0,3}[暗黯]|燈是[暗黯]|黑漆漆|沒開燈|一片漆黑|有人看到你不在|看到你不在|(你確定|確定嗎|真的嗎).{0,12}(沒離開|離開|在管理室|崗位)")),
     "turtle": (re.compile(r"展示盤|盤子|採購|帳目|預算|報警"),
                re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|不找警察|阻止.{0,4}報|為何低調|為什麼低調|展示盤.{0,4}哪|哪.{0,4}展示盤|超大盤子")),
 }
@@ -288,7 +288,7 @@ def call_gemini(system, contents):
     return (d["candidates"][0]["content"]["parts"][0].get("text") or "").strip()
 
 
-def state_text(char, st, other_confessed=False):
+def state_text(char, st, other_confessed=False, key_time_asked=False):
     if char == "monkey":
         txt = (f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}；"
                f"鑰匙位置被問次數：{st['key_asks']}；本次是否觸發失言：{st['slip_now']}；先前是否已失言：{st['slipped']}；"
@@ -298,6 +298,10 @@ def state_text(char, st, other_confessed=False):
             txt += "\n【系統確認】另一位嫌疑人（兔子警察）真的已經招供。"
         if st["phase"] == "collapse":
             txt += "\n【系統強制指令】已達崩潰期！本回合必須立刻徹底認罪並交代完整真相（動機、與兔子合謀、經過、布丁藏在自家倉庫），絕對禁止繼續否認、找藉口或推卸。"
+        elif st["phase"] == "waver":
+            txt += "\n【系統強制指令】已進入動搖期！本回合必須表現出緊張、慌張、結巴、支支吾吾、汗顏（例如冒冷汗、眼神閃躲），嚴禁自信拍胸脯或嬉皮笑臉；但仍否認是兇手。玩家未提到的字眼（鑰匙、手頭緊、後門、箱子）絕不主動說出。"
+        elif st["phase"] == "deny" and key_time_asked:
+            txt += "\n【系統提醒】本回合玩家已問到關鍵案發時間，語氣必須開始心虛、結巴、支支吾吾、汗顏，不可再自信拍胸脯或蹦蹦跳跳，且不可主動提及玩家沒問的敏感詞。"
         return txt
     if char == "rabbit":
         txt = f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}；猴子是否已招供：{other_confessed}"
@@ -306,6 +310,10 @@ def state_text(char, st, other_confessed=False):
             txt += "\n【系統確認】另一位嫌疑人（猴子）真的已經招供。"
         if st["phase"] == "collapse":
             txt += "\n【系統強制指令】已達崩潰期！本回合必須立刻徹底認罪並交代與猴子合謀把風、運去鄰鎮賣錢平分的完整真相，絕對禁止繼續否認或找藉口。"
+        elif st["phase"] == "waver":
+            txt += "\n【系統強制指令】已進入動搖期！本回合必須表現出緊張、慌張、結巴、支支吾吾、汗顏（例如冷汗直流、耳朵僵住、說話斷斷續續），嚴禁「蹦蹦跳跳」「笑咪咪」「包準沒事啦」等輕鬆動作；但仍否認是共犯。玩家未主動問到上週／猴子／烏龜前絕不先提。"
+        elif st["phase"] == "deny" and key_time_asked:
+            txt += "\n【系統提醒】本回合玩家已問到關鍵案發時間，語氣必須開始心虛、結巴、支支吾吾、汗顏，不可再自信拍胸脯或蹦蹦跳跳，且不可主動提及玩家沒問的敏感詞。"
         return txt
     txt = f"秘密相關追問次數：{st['count']}；是否已達鬆口條件：{st['open']}"
     if st["open"]:
@@ -344,8 +352,12 @@ def chat(char, message, history, mode="auto", other_confessed=False):
             turns = []
             for h in history[-8:]:
                 turns.append({"role": "user" if h["role"] == "user" else "model", "parts": [{"text": h["text"]}]})
+            key_time_asked = (
+                (char == "monkey" and bool(re.search(r"20:40|八點四十", message))) or
+                (char == "rabbit" and bool(re.search(r"21:10|21:15|九點十分|九點十五", message)))
+            )
             turns.append({"role": "user", "parts": [{"text":
-                f"[角色知識]\n{ctx}\n\n[遊戲狀態]\n{state_text(char, st, other_confessed=other_confessed)}\n\n[玩家提問]\n{message}"}]})
+                f"[角色知識]\n{ctx}\n\n[遊戲狀態]\n{state_text(char, st, other_confessed=other_confessed, key_time_asked=key_time_asked)}\n\n[玩家提問]\n{message}"}]})
             raw = call_gemini(load_agent(char), turns)
             new_tags, reply = parse_dst(raw)
             if char in SECRET_TOPIC and SECRET_TOPIC[char][0].search(message):

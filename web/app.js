@@ -305,8 +305,12 @@ function resolveCharId(text) {
 
 function formatNoteInline(raw) {
   let html = escapeHtml(raw);
-  // 粗體 **...**
-  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  // 粗體 **...**（允許非貪婪匹配）
+  html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  // 斜體 *...*
+  html = html.replace(/(?<!\*)\*([^*\n]+?)\*(?!\*)/g, "<em>$1</em>");
+  // 清除任何未成對或殘留的星號（避免出現 *最新狀態**：）
+  html = html.replace(/\*+/g, "");
   // 時間點高亮（例如 20:40、21:00–21:30、21:00-21:30）
   html = html.replace(/(\d{1,2}[:：]\d{2}(?:\s*[–\-~～]\s*\d{1,2}[:：]\d{2})?)/g, '<span class="nb-time">$1</span>');
   // [[角色名]] 轉為可點擊角色標籤
@@ -320,6 +324,26 @@ function formatNoteInline(raw) {
   return html;
 }
 
+function splitTableRow(line) {
+  return line
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map(cell => cell.trim());
+}
+
+function isTableSep(line) {
+  return /^\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(line);
+}
+
+function isTableRow(line) {
+  return /^\|.*\|$/.test(line) && !isTableSep(line);
+}
+
+function isHrLine(line) {
+  return /^(-{3,}|\*{3,}|_{3,})$/.test(line);
+}
+
 function parseNotes(raw) {
   const text = (raw || "").replace(/\r\n/g, "\n").trim();
   const lines = text.split("\n");
@@ -331,13 +355,44 @@ function parseNotes(raw) {
   };
 
   let section = null;
+  let pendingTable = [];
+
+  const flushTable = () => {
+    if (!pendingTable.length || !section) {
+      pendingTable = [];
+      return;
+    }
+    const tableObj = {
+      type: "table",
+      headers: pendingTable[0],
+      rows: pendingTable.slice(1)
+    };
+    if (section === "conflicts") {
+      data.conflicts.push(tableObj);
+    } else if (section === "clues") {
+      data.clues.push(tableObj);
+    } else if (section === "nextSteps") {
+      data.nextSteps.push(tableObj);
+    } else if (data.chars[section]) {
+      data.chars[section].push(tableObj);
+    }
+    pendingTable = [];
+  };
+
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
-    if (!trimmed) continue;
-    if (/^##\s+/.test(trimmed) && /偵探筆記/.test(trimmed)) continue;
+    if (!trimmed) {
+      flushTable();
+      continue;
+    }
+    if (/^##\s+/.test(trimmed) && /偵探筆記/.test(trimmed)) {
+      flushTable();
+      continue;
+    }
 
     // 偵測 ### 標題
     if (/^###?\s+/.test(trimmed)) {
+      flushTable();
       const heading = trimmed.replace(/^#{1,6}\s+/, "").trim();
       if (/矛盾/.test(heading)) {
         section = "conflicts";
@@ -353,9 +408,30 @@ function parseNotes(raw) {
     }
 
     if (!section) continue;
-    const isSub = /^\s{2,}[-*•]/.test(rawLine);
-    const cleaned = trimmed.replace(/^[-*•]\s*/, "");
-    if (!cleaned) continue;
+
+    // 忽略純分隔線 --- / *** / ___
+    if (isHrLine(trimmed)) {
+      flushTable();
+      continue;
+    }
+
+    // 表格分隔行 |---|---|---| 直接跳過，保留同一個表格
+    if (isTableSep(trimmed)) {
+      continue;
+    }
+
+    // 表格資料行 | col1 | col2 |
+    if (isTableRow(trimmed)) {
+      pendingTable.push(splitTableRow(trimmed));
+      continue;
+    }
+
+    flushTable();
+
+    const isSub = /^\s{2,}[-*•]\s+/.test(rawLine);
+    // 必須在符號後有空白，避免誤刪 **粗體** 開頭的 *
+    const cleaned = trimmed.replace(/^[-*•]\s+/, "");
+    if (!cleaned || isHrLine(cleaned)) continue;
 
     if (section === "conflicts") {
       data.conflicts.push(cleaned);
@@ -367,6 +443,7 @@ function parseNotes(raw) {
       data.chars[section].push({ text: cleaned, sub: isSub });
     }
   }
+  flushTable();
   return data;
 }
 
@@ -374,23 +451,55 @@ function isCharVisited(charId, data) {
   if (log[charId] && log[charId].length > 0) return true;
   const items = (data && data.chars[charId]) || [];
   if (!items.length) return false;
-  return !items.every(it => /尚未訪談/.test(it.text));
+  return !items.every(it => it.type !== "table" && /尚未訪談/.test(it.text));
+}
+
+function renderTableHtml(table) {
+  const thead = table.headers.length
+    ? `<thead><tr>${table.headers.map(h => `<th>${formatNoteInline(h)}</th>`).join("")}</tr></thead>`
+    : "";
+  const tbody = table.rows.length
+    ? `<tbody>${table.rows.map(row => `<tr>${row.map(cell => `<td>${formatNoteInline(cell)}</td>`).join("")}</tr>`).join("")}</tbody>`
+    : "";
+  return `<div class="nb-table-wrap"><table class="nb-table">${thead}${tbody}</table></div>`;
+}
+
+function renderMixedItems(items) {
+  const parts = [];
+  let listBuf = [];
+  const flushList = () => {
+    if (!listBuf.length) return;
+    parts.push(`<ul class="nb-list">${listBuf.join("")}</ul>`);
+    listBuf = [];
+  };
+  for (const it of items) {
+    if (it && it.type === "table") {
+      flushList();
+      parts.push(renderTableHtml(it));
+    } else if (typeof it === "string") {
+      listBuf.push(`<li>${formatNoteInline(it)}</li>`);
+    } else if (it && typeof it.text === "string") {
+      listBuf.push(`<li class="${it.sub ? "sub" : ""}">${formatNoteInline(it.text)}</li>`);
+    }
+  }
+  flushList();
+  return parts.join("");
 }
 
 function buildNotePageHtml(data, tabId) {
   if (tabId === "overview") {
-    const conflictItems = data.conflicts.filter(c => !/^（?目前尚未發現矛盾/.test(c));
+    const conflictItems = data.conflicts.filter(c => (c && c.type === "table") || !/^（?目前尚未發現矛盾/.test(c));
     const conflictHtml = conflictItems.length
-      ? conflictItems.map(c => `<div class="nb-conflict-card">${formatNoteInline(c)}</div>`).join("")
+      ? conflictItems.map(c => (c && c.type === "table") ? renderTableHtml(c) : `<div class="nb-conflict-card">${formatNoteInline(c)}</div>`).join("")
       : `<div class="nb-empty" style="padding:16px;">目前尚未發現證詞矛盾，繼續交叉訪談居民吧！</div>`;
 
-    const clueItems = data.clues.filter(c => !/^（?尚無/.test(c));
+    const clueItems = data.clues.filter(c => (c && c.type === "table") || !/^（?尚無/.test(c));
     const clueHtml = clueItems.length
-      ? `<ul class="nb-list">${clueItems.map(c => `<li>${formatNoteInline(c)}</li>`).join("")}</ul>`
+      ? renderMixedItems(clueItems)
       : `<div class="nb-empty" style="padding:14px;">尚未收集到具體線索。</div>`;
 
     const nextHtml = data.nextSteps.length
-      ? `<ul class="nb-list">${data.nextSteps.map(c => `<li>${formatNoteInline(c)}</li>`).join("")}</ul>`
+      ? renderMixedItems(data.nextSteps)
       : `<div class="nb-empty" style="padding:14px;">比對現有矛盾後，就可以提出指控了！</div>`;
 
     return `
@@ -415,7 +524,7 @@ function buildNotePageHtml(data, tabId) {
 
   const bodyHtml = !visited || !items.length
     ? `<div class="nb-empty">尚未訪談「${escapeHtml(c.n)}」，先去和這位居民聊聊吧！</div>`
-    : `<ul class="nb-list">${items.map(it => `<li class="${it.sub ? "sub" : ""}">${formatNoteInline(it.text)}</li>`).join("")}</ul>`;
+    : renderMixedItems(items);
 
   return `
     <div class="nb-char-header">
