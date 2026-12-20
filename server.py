@@ -20,6 +20,8 @@ if os.path.isfile(_env_path):
 HITS = collections.defaultdict(collections.deque)  # 每 IP 每分鐘限流
 LIMIT = int(os.environ.get("RATE_LIMIT", "30"))
 GLOBAL_LIMIT = int(os.environ.get("GLOBAL_LIMIT", "60"))
+NOTES_LAST = {}  # 每 IP /api/notes 冷卻時間戳
+NOTES_COOLDOWN = float(os.environ.get("NOTES_COOLDOWN", "3"))
 
 
 class H(BaseHTTPRequestHandler):
@@ -68,14 +70,19 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
-        if self.path != "/api/notes":
-            q = HITS[ip]; now = time.time()
+        now = time.time()
+        if self.path == "/api/notes":
+            if now - NOTES_LAST.get(ip, 0) < NOTES_COOLDOWN:
+                return self.send(429, json.dumps({"error": "筆記整理冷卻中，請稍候幾秒再試"}, ensure_ascii=False))
+            NOTES_LAST[ip] = now
+        else:
+            q = HITS[ip]
             while q and now - q[0] > 60: q.popleft()
             if len(q) >= LIMIT or sum(len(v) for v in HITS.values()) > GLOBAL_LIMIT:
                 return self.send(429, json.dumps({"error": "請求太頻繁,請稍後再試"}, ensure_ascii=False))
             q.append(now)
-        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         try:
+            d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if self.path == "/api/chat":
                 r = engine.chat(d["char"], d["message"], d.get("history", []), d.get("mode", "auto"))
             elif self.path == "/api/notes":
@@ -85,6 +92,8 @@ class H(BaseHTTPRequestHandler):
             else:
                 return self.send(404, "{}")
             self.send(200, json.dumps(r, ensure_ascii=False))
+        except json.JSONDecodeError:
+            self.send(400, json.dumps({"error": "無效的 JSON 請求格式"}, ensure_ascii=False))
         except Exception as e:
             self.send(500, json.dumps({"error": str(e)}, ensure_ascii=False))
 

@@ -3,7 +3,7 @@
 
 隔離原則：每個角色只讀自己資料夾的 agent.md / knowledge.md，絕不讀別人的檔案。
 """
-import json, os, re, urllib.request, urllib.error
+import json, os, re, sys, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CHARS = ["penguin", "owl", "monkey", "turtle", "rabbit"]
@@ -257,7 +257,7 @@ def call_groq(system, contents):
                                   "Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
     with urllib.request.urlopen(req, timeout=60) as r:
         d = json.load(r)
-    return d["choices"][0]["message"]["content"].strip()
+    return (d["choices"][0]["message"].get("content") or "").strip()
 
 
 def call_gemini(system, contents):
@@ -273,7 +273,7 @@ def call_gemini(system, contents):
     req = urllib.request.Request(url, json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=60) as r:
         d = json.load(r)
-    return d["candidates"][0]["content"]["parts"][0]["text"].strip()
+    return (d["candidates"][0]["content"]["parts"][0].get("text") or "").strip()
 
 
 def state_text(char, st):
@@ -351,9 +351,12 @@ def build_notes(transcripts):
         try:
             dump = "\n\n".join(f"## {NAMES[c]}\n" + "\n".join(("玩家：" if h["role"] == "user" else f"{NAMES[c]}：") + h["text"] for h in t)
                                for c, t in transcripts.items() if t)
-            return call_gemini(read("detective-notes", "agent.md"), [{"role": "user", "parts": [{"text": "以下是全部對話紀錄：\n" + (dump or "（尚無）")}]}])
-        except Exception:
-            pass
+            res = call_gemini(read("detective-notes", "agent.md"), [{"role": "user", "parts": [{"text": "以下是全部對話紀錄：\n" + (dump or "（尚無）")}]}])
+            if res and res.strip():
+                return res
+            print("[build_notes] LLM 回傳空白內容，退回離線整理。", file=sys.stderr)
+        except Exception as e:
+            print(f"[build_notes] LLM 失敗，退回離線整理：{type(e).__name__}: {e}", file=sys.stderr)
     ans = {c: " ".join(h["text"] for h in transcripts.get(c, []) if h["role"] == "char") for c in CHARS}
     out = ["## 📒 偵探筆記（離線整理）"]
     for c in CHARS:

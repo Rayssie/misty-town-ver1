@@ -200,7 +200,16 @@ async function post(url, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  return r.json();
+  let data = null;
+  try {
+    data = await r.json();
+  } catch (err) {
+    throw new Error(`伺服器回應格式錯誤（HTTP ${r.status}）`);
+  }
+  if (!r.ok) {
+    throw new Error((data && data.error) || `請求失敗（HTTP ${r.status}）`);
+  }
+  return data;
 }
 
 async function send() {
@@ -456,13 +465,18 @@ $("#btn-notes").onclick = () => {
   }
   $("#modal-notes").classList.remove("hide");
 };
+let isMakingNotes = false;
 $("#mkn").onclick = async () => {
+  if (isMakingNotes) return;
+  const btn = $("#mkn");
   const wrap = $("#notes");
   const key = getNotesCacheKey();
   if (lastNotesData && lastNotesKey === key) {
     renderNotebook(lastNotesData, curNoteTab);
     return;
   }
+  isMakingNotes = true;
+  btn.disabled = true;
   wrap.className = "nb-empty";
   wrap.textContent = "📒 正在整理最新證詞…";
   try {
@@ -475,7 +489,10 @@ $("#mkn").onclick = async () => {
       wrap.textContent = r.error || "無法整理筆記";
     }
   } catch (err) {
-    wrap.textContent = "連線失敗，無法整理筆記";
+    wrap.textContent = err.message || "連線失敗，無法整理筆記";
+  } finally {
+    isMakingNotes = false;
+    btn.disabled = false;
   }
 };
 
