@@ -222,23 +222,24 @@ async function post(url, body) {
 async function send() {
   const q = $("#q").value.trim();
   if (!q || isSending) return;
+  const reqChar = cur;
   isSending = true;
   $("#q").value = "";
   closeInputOverlay();
   $("#dialog-text").textContent = "（思考中…）";
 
   try {
-    const otherConfessed = cur === "monkey" ? Boolean(confessed.rabbit) : cur === "rabbit" ? Boolean(confessed.monkey) : false;
-    const r = await post("/api/chat", { char: cur, message: q, history: log[cur], other_confessed: otherConfessed });
+    const otherConfessed = reqChar === "monkey" ? Boolean(confessed.rabbit) : reqChar === "rabbit" ? Boolean(confessed.monkey) : false;
+    const r = await post("/api/chat", { char: reqChar, message: q, history: log[reqChar], other_confessed: otherConfessed });
     const text = r.reply || ("（錯誤）" + (r.error || "角色暫時沒有回應，請再問一次"));
-    if (r.state && r.state.phase === "collapse") confessed[cur] = true;
-    $("#dialog-text").textContent = text;
-    log[cur].push({ role: "user", text: q }, { role: "char", text, dst: r.dst || [] });
+    if (r.state && r.state.phase === "collapse") confessed[reqChar] = true;
+    if (cur === reqChar) $("#dialog-text").textContent = text;
+    log[reqChar].push({ role: "user", text: q }, { role: "char", text, dst: r.dst || [] });
     isSaved = false;
     $("#saveBtn").textContent = "💾 存檔";
-    checkNewClues(cur, r);
+    checkNewClues(reqChar, r);
   } catch (err) {
-    $("#dialog-text").textContent = "（連線失敗，請確認伺服器是否運作中）";
+    if (cur === reqChar) $("#dialog-text").textContent = "（連線失敗，請確認伺服器是否運作中）";
   } finally {
     isSending = false;
   }
