@@ -336,6 +336,22 @@
         font-size: 12px;
       }
     }
+    @media (min-width: 1181px) {
+      .top-bar {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+      }
+      .top-tools {
+        justify-self: start;
+      }
+      .top-switcher {
+        justify-self: center;
+      }
+      .top-tools-right {
+        justify-self: end;
+      }
+    }
     @media (max-width: 1180px) {
       .top-tools { order: 1; }
       .top-tools-right { order: 2; }
