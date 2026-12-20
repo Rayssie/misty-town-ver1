@@ -84,7 +84,7 @@ class H(BaseHTTPRequestHandler):
         try:
             d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if self.path == "/api/chat":
-                r = engine.chat(d["char"], d["message"], d.get("history", []), d.get("mode", "auto"))
+                r = engine.chat(d["char"], d["message"], d.get("history", []), d.get("mode", "auto"), bool(d.get("other_confessed", False)))
             elif self.path == "/api/notes":
                 r = {"notes": engine.build_notes(d.get("transcripts", {}))}
             elif self.path == "/api/accuse":

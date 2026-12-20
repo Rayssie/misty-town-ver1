@@ -43,6 +43,7 @@ let log = JSON.parse(localStorage.getItem("misty_log") || "{}");
 let isSaved = false;
 let isSending = false;
 const seenClues = new Set();
+let confessed = JSON.parse(localStorage.getItem("misty_confessed") || "{}");
 let toastTimer = null;
 
 Object.keys(CH).forEach(c => { log[c] = log[c] || []; });
@@ -57,11 +58,17 @@ function showScreen(name) {
 // ---------------- 存檔控制 ----------------
 function save() {
   localStorage.setItem("misty_log", JSON.stringify(log));
+  localStorage.setItem("misty_confessed", JSON.stringify(confessed));
   isSaved = true;
   $("#saveBtn").textContent = "✅ 已存檔";
 }
 $("#saveBtn").onclick = save;
-const clearIfUnsaved = () => { if (!isSaved) localStorage.removeItem("misty_log"); };
+const clearIfUnsaved = () => {
+  if (!isSaved) {
+    localStorage.removeItem("misty_log");
+    localStorage.removeItem("misty_confessed");
+  }
+};
 window.addEventListener("beforeunload", clearIfUnsaved);
 window.addEventListener("pagehide", clearIfUnsaved);
 
@@ -221,8 +228,10 @@ async function send() {
   $("#dialog-text").textContent = "（思考中…）";
 
   try {
-    const r = await post("/api/chat", { char: cur, message: q, history: log[cur] });
+    const otherConfessed = cur === "monkey" ? Boolean(confessed.rabbit) : cur === "rabbit" ? Boolean(confessed.monkey) : false;
+    const r = await post("/api/chat", { char: cur, message: q, history: log[cur], other_confessed: otherConfessed });
     const text = r.reply || ("（錯誤）" + (r.error || "角色暫時沒有回應，請再問一次"));
+    if (r.state && r.state.phase === "collapse") confessed[cur] = true;
     $("#dialog-text").textContent = text;
     log[cur].push({ role: "user", text: q }, { role: "char", text, dst: r.dst || [] });
     isSaved = false;
@@ -649,6 +658,7 @@ function renderVerdict(raw) {
   $("#btn-replay").onclick = () => {
     isSaved = false;
     localStorage.removeItem("misty_log");
+    localStorage.removeItem("misty_confessed");
     sessionStorage.clear();
     window.location.reload();
   };
