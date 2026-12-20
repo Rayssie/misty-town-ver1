@@ -58,10 +58,10 @@ EV = {
     "B": re.compile(r"(問過|上週|打聽|探聽|問.{0,4}烏龜|問.{0,4}鎮長).{0,12}(鑰匙|冷藏室|開門)|鑰匙.{0,10}(問過|上週|打聽|探聽)|管理員不在|沒人顧|打圓場"),
     "C": re.compile(r"掛反|反掛|反過來|反著|方向不對|方向變|用過鑰匙|偷拿.{0,6}鑰匙|後門微開|門沒關|沒關緊|門開著|被動過"),
     "D": re.compile(r"燈.{0,3}[暗黯]|燈是[暗黯]|沒開燈|關燈|一片漆黑|黑漆漆|沒人在管理室|管理室沒人|值班室.{0,4}沒人|不在管理室|不在崗位|空檔"),
-    "F": re.compile(r"(沒看到|沒有看見|沒看見|沒見著|沒有|不見|不在).{0,8}(你|兔子|巡邏車|警車)|(巡邏車|警車).{0,6}(不在|沒在|沒看到|沒有看見|沒看見|沒見著)|不在門口|兔子.{0,6}(共犯|合謀|放風|把風|認罪)"),
+    "F": re.compile(r"(沒看到|沒有看見|沒看見|沒見著|沒有|不見|不在).{0,8}(你|兔子|巡邏車|警車)|(巡邏車|警車).{0,6}(不在|沒在|沒看到|沒有看見|沒看見|沒見著)|不在門口|兔子.{0,6}(共犯|合謀|放風|把風|認罪|招供|坦承|承認)"),
     "K": re.compile(r"草草結案|急著.{0,4}結案|推給野貓|說.{0,4}野貓|野貓叼走"),
     "G": re.compile(r"(河邊|反方向).{0,12}(巡邏車|警車|看到|開去|兔子)|(巡邏車|警車|兔子).{0,12}(河邊|反方向)|21:15.{0,10}河邊"),
-    "M": re.compile(r"猴子.{0,8}(認罪|招了|供出|說你|合謀|共犯)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
+    "M": re.compile(r"猴子.{0,8}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
 }
 KEYASK = re.compile(r"(鑰匙|開門.{0,4}工具).{0,10}(哪|位置|放|掛在|擺)|(哪|位置|擺).{0,8}鑰匙")
 
@@ -321,12 +321,18 @@ def state_text(char, st, other_confessed=False, key_time_asked=False):
     return txt
 
 
-DST_TAG = re.compile(r"\[DST:([a-z]+=[A-Za-z0-9]+)\]")
+DST_TAG = re.compile(r"\[DST:([a-z]+=[A-Za-z0-9,\s]+)\]")
 
 
 def parse_dst(text):
-    tags = DST_TAG.findall(text)
-    cleaned = DST_TAG.sub("", text).lstrip("\n ")
+    tags = []
+    for m in DST_TAG.findall(text):
+        key, val = m.split("=", 1)
+        for v in re.split(r"[,\s]+", val.strip()):
+            if v:
+                tags.append(f"{key}={v}")
+    cleaned = DST_TAG.sub("", text)
+    cleaned = re.sub(r"\[DST:[^\]]*\]", "", cleaned).lstrip("\n ")
     cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned, flags=re.S)
     cleaned = re.sub(r"__(.+?)__", r"\1", cleaned, flags=re.S)
     cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
