@@ -327,6 +327,10 @@ DST_TAG = re.compile(r"\[DST:([a-z]+=[A-Za-z0-9]+)\]")
 def parse_dst(text):
     tags = DST_TAG.findall(text)
     cleaned = DST_TAG.sub("", text).lstrip("\n ")
+    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned, flags=re.S)
+    cleaned = re.sub(r"__(.+?)__", r"\1", cleaned, flags=re.S)
+    cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
+    cleaned = re.sub(r"\*{1,2}", "", cleaned)
     return tags, cleaned
 
 
