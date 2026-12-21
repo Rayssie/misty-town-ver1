@@ -135,5 +135,24 @@ check("Flaw 10: build_notes 辨識企鵝中文「八點四十」", "20:40" in no
 v_zh = engine.judge("monkey", "企鵝八點四十看到猴子扛大箱子走向後門", tr_zh)
 check("Flaw 10: judge 離線模式辨識企鵝中文「八點四十」為證據 A", "A　企鵝 20:40 目擊：✅ 有效" in v_zh, v_zh)
 
+# 9. 回歸測試：同伴已招供（雙向正向 + 防炸胡負向 + 擴大詞彙邊界）
+for phrase in ["你的同伴已經招供了", "你的同夥已經承認了", "你的共犯全說了", "你的搭檔已經認罪", "你朋友已經自首了"]:
+    # 兔子：1 條線索 (F) + 同伴招供
+    st_r_ok = engine.analyze("rabbit", [f"鎮長提到21:10你的巡邏車不在鎮公所，{phrase}"], other_confessed=True)
+    check(f"兔子正向(1線索+{phrase}) → collapse", st_r_ok["phase"] == "collapse", str(st_r_ok))
+    st_r_bluff = engine.analyze("rabbit", [f"鎮長提到21:10你的巡邏車不在鎮公所，{phrase}"], other_confessed=False)
+    check(f"兔子防炸胡(other_confessed=False+{phrase}) → waver", st_r_bluff["phase"] == "waver", str(st_r_bluff))
+    # 猴子：1 條線索 (A) + 同伴招供
+    st_m_ok = engine.analyze("monkey", [f"企鵝20:40看到你扛大箱子走向後門，{phrase}"], other_confessed=True)
+    check(f"猴子正向(1線索+{phrase}) → collapse", st_m_ok["phase"] == "collapse", str(st_m_ok))
+    st_m_bluff = engine.analyze("monkey", [f"企鵝20:40看到你扛大箱子走向後門，{phrase}"], other_confessed=False)
+    check(f"猴子防炸胡(other_confessed=False+{phrase}) → waver", st_m_bluff["phase"] == "waver", str(st_m_bluff))
+
+# 單獨說「同伴招供」（未附帶對應線索）只進 waver，不直接 collapse
+st_r_only = engine.analyze("rabbit", ["你的同伴已經招供了"], other_confessed=True)
+check("兔子單獨同伴招供(無其他線索) → waver", st_r_only["phase"] == "waver", str(st_r_only))
+st_m_only = engine.analyze("monkey", ["你的同伴已經承認了"], other_confessed=True)
+check("猴子單獨同伴招供(無其他線索) → waver", st_m_only["phase"] == "waver", str(st_m_only))
+
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)

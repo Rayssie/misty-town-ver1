@@ -61,8 +61,9 @@ EV = {
     "F": re.compile(r"(沒看到|沒有看見|沒看見|沒見著|沒有|不見|不在).{0,8}(你|兔子|巡邏車|警車)|(巡邏車|警車).{0,6}(不在|沒在|沒看到|沒有看見|沒看見|沒見著)|不在門口|兔子.{0,6}(共犯|合謀|放風|把風|認罪|招供|坦承|承認)"),
     "K": re.compile(r"草草結案|急著.{0,4}結案|推給野貓|說.{0,4}野貓|野貓叼走"),
     "G": re.compile(r"(河邊|反方向).{0,12}(巡邏車|警車|看到|開去|兔子)|(巡邏車|警車|兔子).{0,12}(河邊|反方向)|21:15.{0,10}河邊"),
-    "M": re.compile(r"猴子.{0,8}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
+    "M": re.compile(r"(猴子|同伴|同夥|共犯|搭檔|對方|朋友).{0,10}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯|全說|自首|說出來|出賣|把你賣)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
 }
+ACCOMPLICE_CONFESS_F = re.compile(r"(兔子|同伴|同夥|共犯|搭檔|對方|朋友).{0,10}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯|全說|自首|說出來|出賣|把你賣)")
 KEYASK = re.compile(r"(鑰匙|開門.{0,4}工具).{0,10}(哪|位置|放|掛在|擺)|(哪|位置|擺).{0,8}鑰匙")
 
 SECRET_TOPIC = {
@@ -115,7 +116,7 @@ def analyze(char, user_msgs, sem_tags=None, other_confessed=False):
             for k in ("A", "L", "B", "C", "D", "F"):
                 if k == "F" and not other_confessed:
                     continue
-                if is_evidence(k, m):
+                if is_evidence(k, m) or (k == "F" and other_confessed and ACCOMPLICE_CONFESS_F.search(m) and not (HEDGE.search(m) and not FACT.search(m))):
                     evid.add(k)
             if KEYASK.search(m) and not EV["C"].search(m) and not EV["B"].search(m):
                 key_asks += 1
