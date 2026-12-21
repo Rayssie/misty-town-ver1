@@ -114,11 +114,11 @@ t = Talk("turtle"); t.ask("上週猴子有問過你什麼嗎？"); tr["turtle"] 
 t = Talk("owl"); t.ask("鑰匙掛的方向有沒有不對？"); tr["owl"] += t.h
 print(engine.build_notes(tr))
 v = engine.judge("monkey", "企鵝 20:40 看到猴子扛大箱子，烏龜說他上週問過鑰匙，貓頭鷹說鑰匙牌掛反，後門微開，證明有人用過鑰匙。猴子卻說 19:00 回家。", tr, "rabbit")
-print(v)
-check("完整一局：指認猴子＋共犯兔子+3 證據 → 完美結局", "完美" in v, v)
+print(v["text"])
+check("完整一局：指認猴子＋共犯兔子+3 證據 → 完美結局", "完美" in v["ending"], str(v))
 v2 = engine.judge("monkey", "企鵝 20:40 看到猴子扛大箱子，烏龜說他上週問過鑰匙，貓頭鷹說鑰匙牌掛反。", tr)
-check("完整一局：僅指認猴子+3 證據 → 破案（漏網共犯）", "破案" in v2, v2)
-check("指認錯誤 → 失敗", "失敗" in engine.judge("owl", "他燈暗離崗", tr))
+check("完整一局：僅指認猴子+3 證據 → 破案（漏網共犯）", "破案" in v2["ending"], str(v2))
+check("指認錯誤 → 失敗", "失敗" in engine.judge("owl", "他燈暗離崗", tr)["ending"])
 
 # 8. 回歸測試：Flaw 9（貓頭鷹「昨晚」不誤觸 + 同回合不重複計數）& Flaw 10（中文「八點四十」）
 st_owl_key = engine.analyze("owl", ["昨晚鑰匙放哪？", "昨晚後門有鎖嗎？"])
@@ -133,7 +133,7 @@ notes_zh = engine.build_notes(tr_zh)
 notes_zh_str = str(notes_zh)
 check("Flaw 10: build_notes 辨識企鵝中文「八點四十」", "20:40" in notes_zh_str and "矛盾" in notes_zh_str, notes_zh_str)
 v_zh = engine.judge("monkey", "企鵝八點四十看到猴子扛大箱子走向後門", tr_zh)
-check("Flaw 10: judge 離線模式辨識企鵝中文「八點四十」為證據 A", "A　企鵝 20:40 目擊：✅ 有效" in v_zh, v_zh)
+check("Flaw 10: judge 離線模式辨識企鵝中文「八點四十」為證據 A", "A" in v_zh["valid_evidences"], str(v_zh))
 
 # 9. 回歸測試：同伴已招供（雙向正向 + 防炸胡負向 + 擴大詞彙邊界）
 for phrase in ["你的同伴已經招供了", "你的同夥已經承認了", "你的共犯全說了", "你的搭檔已經認罪", "你朋友已經自首了"]:
@@ -189,7 +189,7 @@ tr_confess = {
     "rabbit": [{"role": "user", "text": "認罪吧"}, {"role": "char", "text": "好吧我認了，幫猴子放風打算運去鄰鎮變賣平分"}],
 }
 v_hi = engine.judge("monkey", "猴子已經認罪藏在自家倉庫，兔子警察也承認幫忙放風打算運去鄰鎮變賣平分。", tr_confess, "rabbit")
-check("新版評分：雙認罪 H+I → 完美結局且 90 分", "完美結局" in v_hi and "90 / 100" in v_hi, v_hi)
+check("新版評分：雙認罪 H+I → 完美結局且 90 分", "完美結局" in v_hi["ending"] and v_hi["score"] == 90, str(v_hi))
 
 tr_monkey_only = {
     "penguin": [{"role": "user", "text": "看到什麼"}, {"role": "char", "text": "20:40 看到猴子扛大箱子走向後門"}],
@@ -197,7 +197,17 @@ tr_monkey_only = {
     "monkey": [{"role": "user", "text": "鑰匙"}, {"role": "char", "text": "就掛在管理室那塊牌子旁邊"}],
 }
 v_no_acc_ev = engine.judge("monkey", "企鵝20:40看到猴子扛大箱子，貓頭鷹說鑰匙掛反，猴子還失言說在牌子旁邊。", tr_monkey_only, "rabbit")
-check("新版評分：只舉證猴子卻猜中兔子 → 共犯證據不足(非完美)", "共犯證據不足" in v_no_acc_ev and "75 / 100" in v_no_acc_ev, v_no_acc_ev)
+check("新版評分：只舉證猴子卻猜中兔子 → 共犯證據不足(非完美)", "共犯證據不足" in v_no_acc_ev["ending"] and v_no_acc_ev["score"] == 75, str(v_no_acc_ev))
+
+# 截圖原句回歸測試：A/F/H/I 必須全部命中
+tr_shot = {
+    "penguin": [{"role": "user", "text": "怪事"}, {"role": "char", "text": "20:40 看到猴子扛大箱子走向後門"}],
+    "turtle": [{"role": "user", "text": "怪事"}, {"role": "char", "text": "21:10 門口沒看到兔子警察的巡邏車"}],
+    "monkey": [{"role": "user", "text": "認罪"}, {"role": "char", "text": "好啦我認了，布丁藏在我家倉庫"}],
+    "rabbit": [{"role": "user", "text": "認罪"}, {"role": "char", "text": "好吧我認了，我跟猴子合謀放風"}],
+}
+v_shot = engine.judge("monkey", "企鵝20:40看見猴子扛著大箱子。\n鎮長21:10 沒看見巡邏車在鎮公所門口，兔子卻說自己都在鎮公所前巡邏。\n兔子已認罪\n猴子已認罪", tr_shot, "rabbit")
+check("截圖原句回歸：精準命中 A/F/H/I 且 100 分", set(v_shot["valid_evidences"]) == {"A", "F", "H", "I"} and v_shot["score"] == 100, str(v_shot))
 
 # 13. 回歸測試：異體字「燈光黯淡」+ 全離線模式 6 組矛盾端對端觸發
 tr_dim = {

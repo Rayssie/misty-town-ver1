@@ -732,7 +732,25 @@ function stripMd(s) {
 }
 
 function parseVerdict(raw) {
-  const text = (raw || "").replace(/\r\n/g, "\n").trim();
+  // 支援新格式（後端直接回傳結構化 JSON 物件）
+  if (raw && typeof raw === "object" && Array.isArray(raw.valid_evidences)) {
+    const validSet = new Set(raw.valid_evidences.map(c => String(c).trim().toUpperCase()));
+    const score = Math.max(0, Math.min(100, parseInt(raw.score || 0, 10) || 0));
+    const evOrder = Object.keys(EVIDENCE_META);
+    return {
+      ending: raw.ending || "審判結果",
+      score,
+      grade: scoreToGrade(score),
+      evidences: evOrder.map(code => ({
+        code,
+        label: EVIDENCE_META[code],
+        valid: validSet.has(code),
+        note: ""
+      })),
+      truth: raw.truth || "主謀是猴子、共犯是兔子警察。"
+    };
+  }
+  const text = (typeof raw === "string" ? raw : "").replace(/\r\n/g, "\n").trim();
   const lines = text.split("\n");
 
   // 1. 解析結局標題
@@ -817,14 +835,18 @@ function escapeHtml(str) {
 
 function renderVerdict(raw) {
   const data = parseVerdict(raw);
-  const evHtml = data.evidences.map(ev => `
-    <li class="verdict-ev-item ${ev.valid ? "valid" : ""}">
-      <span class="ev-mark ${ev.valid ? "ok" : "miss"}" aria-label="${ev.valid ? "有效證據" : "未引用"}">${ev.valid ? "✔" : "✖"}</span>
+  // 證據檢核框僅列出玩家有蒐集且成立的有效線索
+  const validEvs = data.evidences.filter(ev => ev.valid);
+  const evHtml = validEvs.length
+    ? validEvs.map(ev => `
+    <li class="verdict-ev-item valid">
+      <span class="ev-mark ok" aria-label="有效證據">✔</span>
       <div>
         <span class="ev-code">${ev.code}</span>${escapeHtml(ev.label)}${ev.note ? `<span class="ev-note">（${escapeHtml(ev.note)}）</span>` : ""}
       </div>
     </li>
-  `).join("");
+  `).join("")
+    : `<li class="verdict-ev-item"><div>本次指控尚未引用有效證據</div></li>`;
 
   $("#verdict").innerHTML = `
     <div class="verdict-panel">

@@ -694,16 +694,23 @@ def build_notes(transcripts):
         return rule_data
 
 
-# ---------------- 指控判定 ----------------
+# ---------------- 指控判定（結構化 JSON + 確定性規則校驗） ----------------
+JUDGE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "ending": {"type": "STRING"},
+        "score": {"type": "INTEGER"},
+        "valid_evidences": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "truth": {"type": "STRING"},
+        "comment": {"type": "STRING"},
+    },
+    "required": ["ending", "score", "valid_evidences", "truth", "comment"],
+}
+
+EVIDENCE_CODES = ("A", "B", "C", "E", "L", "F", "G", "K", "H", "I")
+
+
 def judge(suspect, reason, transcripts, accomplice=""):
-    if llm_available():
-        try:
-            dump = "\n\n".join(f"## {NAMES[c]}\n" + "\n".join(h["text"] for h in t) for c, t in transcripts.items() if t)
-            acc_name = NAMES.get(accomplice, "無") if accomplice else "無"
-            prompt = f"[案件真相]\n{read('case','truth.md')}\n\n[對話摘要]\n{dump}\n\n[玩家指控]\n被指控主謀：{NAMES.get(suspect, suspect)}\n被指控共犯：{acc_name}\n理由：{reason}"
-            return call_gemini(read("judge", "agent.md"), [{"role": "user", "parts": [{"text": prompt}]}])
-        except Exception:
-            pass
     ans = {c: " ".join(h["text"] for h in transcripts.get(c, []) if h["role"] == "char") for c in CHARS}
     got = {
         "A": ("企鵝 20:40 目擊", bool(EV["A"].search(reason)) and bool(re.search(r"20:40|八點四十", ans["penguin"]))),
@@ -714,50 +721,87 @@ def judge(suspect, reason, transcripts, accomplice=""):
         "F": ("兔子 21:10 門口巡邏車不在場", bool(EV["F"].search(reason)) and ("巡邏車" in ans["turtle"] or "巡邏" in ans["rabbit"])),
         "G": ("貓頭鷹 21:15 河邊目擊兔子巡邏車", bool(EV["G"].search(reason)) and "河邊" in ans["owl"] and "巡邏車" in ans["owl"]),
         "K": ("兔子 22:00 急著推給野貓草草結案", bool(EV["K"].search(reason)) and ("草草結案" in ans["turtle"] or "野貓" in ans["rabbit"])),
-        "H": ("猴子認罪並交代藏在自家倉庫", bool(re.search(r"猴子.{0,10}(認罪|承認|招供|坦承|倉庫)|藏在.{0,4}倉庫|欠.{0,4}租金", reason)) and bool(re.search(r"認了|倉庫|租金", ans["monkey"]))),
-        "I": ("兔子認罪並交代放風／鄰鎮變賣平分", bool(re.search(r"兔子.{0,10}(認罪|承認|招供|坦承|放風|把風|合謀)|放風|把風|鄰鎮.{0,4}賣|平分", reason)) and bool(re.search(r"認了|放風|鄰鎮|平分", ans["rabbit"]))),
+        "H": ("猴子認罪並交代藏在自家倉庫", bool(re.search(r"猴子.{0,10}(認罪|承認|招供|坦承|倉庫)|藏在.{0,4}倉庫|欠.{0,4}租金", reason)) and bool(re.search(r"認了|倉庫|租金|合謀", ans["monkey"]))),
+        "I": ("兔子認罪並交代放風／鄰鎮變賣平分", bool(re.search(r"兔子.{0,10}(認罪|承認|招供|坦承|放風|把風|合謀)|放風|把風|鄰鎮.{0,4}賣|平分", reason)) and bool(re.search(r"認了|放風|鄰鎮|平分|合謀", ans["rabbit"]))),
     }
-    m_evs = [k for k in ("A", "B", "C", "E", "L", "H") if got[k][1]]
-    r_evs = [k for k in ("F", "G", "K", "B", "I") if got[k][1]]
-    all_valid = set(m_evs) | set(r_evs)
-    n = len(all_valid)
-    ok = suspect == "monkey"
-    got_acc = accomplice == "rabbit"
+    rule_valid = [k for k in EVIDENCE_CODES if got[k][1]]
 
-    m_pts = min(20, (15 if "H" in m_evs else 0) + sum(10 for k in m_evs if k != "H"))
-    r_pts = min(20, (15 if "I" in r_evs else 0) + sum(10 for k in r_evs if k != "I"))
-    if m_evs and r_evs and len(reason) >= 25:
-        logic_pts = 15
-    elif n >= 2 and len(reason) >= 25:
-        logic_pts = 10
-    elif n >= 1:
-        logic_pts = 5
-    else:
-        logic_pts = 0
+    def _compute_score(valid_list):
+        m_evs = [k for k in ("A", "B", "C", "E", "L", "H") if k in valid_list]
+        r_evs = [k for k in ("F", "G", "K", "B", "I") if k in valid_list]
+        all_v = set(m_evs) | set(r_evs)
+        n = len(all_v)
+        ok = suspect == "monkey"
+        got_acc = accomplice == "rabbit"
+        m_pts = min(20, (15 if "H" in m_evs else 0) + sum(10 for k in m_evs if k != "H"))
+        r_pts = min(20, (15 if "I" in r_evs else 0) + sum(10 for k in r_evs if k != "I"))
+        if m_evs and r_evs and len(reason) >= 25:
+            logic_pts = 15
+        elif n >= 2 and len(reason) >= 25:
+            logic_pts = 10
+        elif n >= 1:
+            logic_pts = 5
+        else:
+            logic_pts = 0
+        sc = (30 if ok else 0) + (15 if ok and got_acc else 0) + m_pts + r_pts + logic_pts
+        if not ok and EV["D"].search(reason):
+            sc = max(0, sc - 10)
+        if not ok:
+            sc = min(sc, 35)
+            ending = "❌ 失敗：抓錯主謀了"
+        elif got_acc and m_evs and r_evs and (n >= 3 or ("H" in m_evs and "I" in r_evs)):
+            ending = "🏆 完美結局（一網打盡）"
+        elif got_acc and n >= 2:
+            ending = "🥈 破案（共犯證據不足）"
+        elif n >= 2:
+            ending = "🥈 破案（漏網共犯）"
+        elif n >= 1:
+            ending = "🥈 勉強破案"
+        else:
+            ending = "🎲 直覺猜中（證據不足）"
+        return sc, ending
 
-    score = (30 if ok else 0) + (15 if ok and got_acc else 0) + m_pts + r_pts + logic_pts
-    if not ok and EV["D"].search(reason):
-        score = max(0, score - 10)
-    if not ok:
-        score = min(score, 35)
-        end = "❌ 失敗：抓錯主謀了"
-    elif got_acc and m_evs and r_evs and (n >= 3 or ("H" in m_evs and "I" in r_evs)):
-        end = "🏆 完美結局（一網打盡）"
-    elif got_acc and n >= 2:
-        end = "🥈 破案（共犯證據不足）"
-    elif n >= 2:
-        end = "🥈 破案（漏網共犯）"
-    elif n >= 1:
-        end = "🥈 勉強破案"
-    else:
-        end = "🎲 直覺猜中（證據不足）"
+    score, end = _compute_score(rule_valid)
+    truth = "主謀是猴子、共犯是兔子警察：猴子欠攤位租金，20:40 扛箱子到後門，21:00–21:30 兔子警察故意開走巡邏車幫忙放風，21:15 猴子偷走布丁藏在自家倉庫，計畫明天清晨由兔子開巡邏車運去鄰鎮變賣平分。"
+    if suspect != "monkey":
+        truth += f"\n{NAMES.get(suspect, suspect)}並非主謀（企鵝只偷嚐一口、貓頭鷹離崗看夜景、烏龜謊稱展示盤）。"
+    comment = "太厲害了，主謀跟共犯一網打盡，迷霧鎮感謝你！" if end.startswith("🏆") else "抓到關鍵線索了，再多交叉比對看看有沒有漏網共犯！"
+    final_valid = list(rule_valid)
+
+    if llm_available():
+        try:
+            dump = "\n\n".join(f"## {NAMES[c]}\n" + "\n".join(h["text"] for h in t) for c, t in transcripts.items() if t)
+            acc_name = NAMES.get(accomplice, "無") if accomplice else "無"
+            prompt = (
+                f"[案件真相]\n{read('case','truth.md')}\n\n[對話摘要]\n{dump}\n\n"
+                f"[玩家指控]\n被指控主謀：{NAMES.get(suspect, suspect)}\n被指控共犯：{acc_name}\n理由：{reason}\n\n"
+                "請輸出繁體中文 JSON：ending（結局標題）、score（0-100 整數）、"
+                "valid_evidences（玩家理由中成立的有效證據代號陣列，僅限 A,B,C,E,L,F,G,K,H,I）、"
+                "truth（簡短真相揭曉）、comment（呆萌口吻評語）。"
+            )
+            obj = call_llm_json(read("judge", "agent.md"), prompt, JUDGE_SCHEMA)
+            llm_valid = [str(x).strip().upper() for x in (obj.get("valid_evidences") or []) if str(x).strip().upper() in EVIDENCE_CODES]
+            # 聯集校驗：保留確定性規則已驗證之證據，不漏判
+            final_valid = [k for k in EVIDENCE_CODES if k in set(rule_valid) | set(llm_valid)]
+            score, end = _compute_score(final_valid)
+            if obj.get("truth"):
+                truth = str(obj["truth"]).strip()
+            if obj.get("comment"):
+                comment = str(obj["comment"]).strip()
+        except Exception as e:
+            print(f"[judge] LLM 失敗，退回確定性判決：{type(e).__name__}: {e}", file=sys.stderr)
+
     lines = [f"## {end}", f"**評分：{score} / 100**", "", "### 證據檢查"]
-    for k, (name, v) in got.items():
-        lines.append(f"- {k}　{name}：{'✅ 有效' if v else '❌ 缺漏／未取得'}")
+    for k in EVIDENCE_CODES:
+        name = got[k][0]
+        lines.append(f"- {k}　{name}：{'✅ 有效' if k in final_valid else '❌ 缺漏／未取得'}")
     lines.append("- D　管理室燈暗：紅鯡魚（只證明有空檔，不計分）")
-    lines += ["", "### 真相揭曉",
-              "主謀是猴子、共犯是兔子警察：猴子欠攤位租金，20:40 扛箱子到後門，21:00–21:30 兔子警察故意開走巡邏車幫忙放風，21:15 猴子偷走布丁藏在自家倉庫，計畫明天清晨由兔子開巡邏車運去鄰鎮變賣平分。"]
-    if not ok:
-        lines.append(f"{NAMES.get(suspect, suspect)}並非主謀（企鵝只偷嚐一口、貓頭鷹離崗看夜景、烏龜謊稱展示盤）。")
-    lines += ["", "> 偵探評語：" + ("太厲害了，主謀跟共犯一網打盡，迷霧鎮感謝你！" if end.startswith("🏆") else "抓到關鍵線索了，再多交叉比對看看有沒有漏網共犯！")]
-    return "\n".join(lines)
+    lines += ["", "### 真相揭曉", truth, "", f"> 偵探評語：{comment}"]
+    return {
+        "ending": end,
+        "score": score,
+        "valid_evidences": final_valid,
+        "truth": truth,
+        "comment": comment,
+        "text": "\n".join(lines),
+    }
