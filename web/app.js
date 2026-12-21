@@ -40,7 +40,7 @@ const CH = {
 const $ = s => document.querySelector(s);
 let cur = "penguin";
 let log = JSON.parse(localStorage.getItem("misty_log") || "{}");
-let isSaved = false;
+let isSaved = Boolean(localStorage.getItem("misty_log"));
 let isSending = false;
 const seenClues = new Set();
 let confessed = JSON.parse(localStorage.getItem("misty_confessed") || "{}");
@@ -55,7 +55,7 @@ function showScreen(name) {
   });
 }
 
-// ---------------- 存檔控制 ----------------
+// ---------------- 存檔控制（1.A：保留上次存檔點，不清空既有 localStorage） ----------------
 function save() {
   localStorage.setItem("misty_log", JSON.stringify(log));
   localStorage.setItem("misty_confessed", JSON.stringify(confessed));
@@ -63,14 +63,9 @@ function save() {
   $("#saveBtn").textContent = "✅ 已存檔";
 }
 $("#saveBtn").onclick = save;
-const clearIfUnsaved = () => {
-  if (!isSaved) {
-    localStorage.removeItem("misty_log");
-    localStorage.removeItem("misty_confessed");
-  }
-};
-window.addEventListener("beforeunload", clearIfUnsaved);
-window.addEventListener("pagehide", clearIfUnsaved);
+if (isSaved) {
+  $("#saveBtn").textContent = "✅ 已存檔";
+}
 
 // ---------------- 1. 標題頁 → 角色介紹頁 ----------------
 $("#btn-enter").onclick = () => showScreen("roster");
@@ -668,7 +663,8 @@ $("#mkn").onclick = async () => {
   const btn = $("#mkn");
   const wrap = $("#notes");
   const key = getNotesCacheKey();
-  if (lastNotesData && lastNotesKey === key) {
+  // 僅在上一版為 LLM 結構化整理時命中快取；若為快速規則整理則允許直接重試 AI 整理
+  if (lastNotesData && lastNotesData.mode === "llm" && lastNotesKey === key) {
     renderNotebook(lastNotesData, curNoteTab);
     return;
   }

@@ -1,7 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 """啟動：python server.py  →  http://localhost:8000
 設定環境變數 GEMINI_API_KEY 即使用真正的 LLM；否則使用離線規則模式。"""
-import json, os, sys, time, collections
+import json, os, sys, time, collections, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import engine
 
@@ -22,6 +22,7 @@ LIMIT = int(os.environ.get("RATE_LIMIT", "30"))
 GLOBAL_LIMIT = int(os.environ.get("GLOBAL_LIMIT", "60"))
 NOTES_LAST = {}  # 每 IP /api/notes 冷卻時間戳
 NOTES_COOLDOWN = float(os.environ.get("NOTES_COOLDOWN", "3"))
+RATE_LOCK = threading.Lock()
 
 
 class H(BaseHTTPRequestHandler):
@@ -46,14 +47,20 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/info":
             return self.send(200, json.dumps({"engine": "llm" if engine.llm_available() else "mock"}))
         if p.startswith("/api/files/"):  # 開發者模式：檢視各角色自己的檔案
-            _, _, _, c, f = p.split("/")
-            if c in engine.CHARS and f in ("agent", "knowledge"):
-                return self.send(200, engine.read(c, f + ".md"), "text/plain; charset=utf-8")
+            parts = p.split("/")
+            if len(parts) == 5:
+                _, _, _, c, f = parts
+                if c in engine.CHARS and f in ("agent", "knowledge"):
+                    return self.send(200, engine.read(c, f + ".md"), "text/plain; charset=utf-8")
             return self.send(404, "{}")
         if p == "/":
             p = "/index.html"
         fp = os.path.normpath(os.path.join(WEB, p.lstrip("/")))
-        if fp.startswith(WEB) and os.path.isfile(fp):
+        try:
+            in_web = os.path.commonpath([WEB, fp]) == WEB
+        except ValueError:
+            in_web = False
+        if in_web and os.path.isfile(fp):
             ext = fp.rsplit(".", 1)[-1].lower()
             ct_map = {
                 "html": "text/html; charset=utf-8",
@@ -71,16 +78,22 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
         now = time.time()
-        if self.path == "/api/notes":
-            if now - NOTES_LAST.get(ip, 0) < NOTES_COOLDOWN:
-                return self.send(429, json.dumps({"error": "筆記整理冷卻中，請稍候幾秒再試"}, ensure_ascii=False))
-            NOTES_LAST[ip] = now
-        else:
-            q = HITS[ip]
-            while q and now - q[0] > 60: q.popleft()
-            if len(q) >= LIMIT or sum(len(v) for v in HITS.values()) > GLOBAL_LIMIT:
-                return self.send(429, json.dumps({"error": "請求太頻繁,請稍後再試"}, ensure_ascii=False))
-            q.append(now)
+        with RATE_LOCK:
+            if self.path == "/api/notes":
+                if now - NOTES_LAST.get(ip, 0) < NOTES_COOLDOWN:
+                    return self.send(429, json.dumps({"error": "筆記整理冷卻中，請稍候幾秒再試"}, ensure_ascii=False))
+                NOTES_LAST[ip] = now
+            else:
+                for k in list(HITS.keys()):
+                    dq = HITS[k]
+                    while dq and now - dq[0] > 60:
+                        dq.popleft()
+                    if not dq:
+                        del HITS[k]
+                q = HITS[ip]
+                if len(q) >= LIMIT or sum(len(v) for v in HITS.values()) > GLOBAL_LIMIT:
+                    return self.send(429, json.dumps({"error": "請求太頻繁,請稍後再試"}, ensure_ascii=False))
+                q.append(now)
         try:
             d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if self.path == "/api/chat":

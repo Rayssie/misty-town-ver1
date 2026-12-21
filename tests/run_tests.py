@@ -154,5 +154,28 @@ check("兔子單獨同伴招供(無其他線索) → waver", st_r_only["phase"] 
 st_m_only = engine.analyze("monkey", ["你的同伴已經承認了"], other_confessed=True)
 check("猴子單獨同伴招供(無其他線索) → waver", st_m_only["phase"] == "waver", str(st_m_only))
 
+# 10. 回歸測試：全角色語意邊界擴充 + Mock 開放式提問 + build_notes_rule 兩階段 other_confessed
+check("企鵝口語(咬一口) → open", engine.analyze("penguin", ["你有沒有咬一口布丁？"])["open"])
+check("貓頭鷹口語(偷跑出去×2) → open", engine.analyze("owl", ["你今晚有偷跑出去嗎？", "真的沒偷跑出去嗎？"])["open"])
+check("貓頭鷹口語(黑黑的沒亮燈) → open", engine.analyze("owl", ["鎮長說管理室黑黑的沒亮燈"])["open"])
+check("烏龜口語(幹嘛不叫警察) → open", engine.analyze("turtle", ["你幹嘛不叫警察來查？"])["open"])
+check("烏龜口語(大盤子怎麼來的) → open", engine.analyze("turtle", ["那個大盤子是哪裡來的？"])["open"])
+check("兔子口語(沒見到警車+同伴承認) → collapse", engine.analyze("rabbit", ["鎮長說九點十分門口沒見到警車，你的同伴已經承認了"], other_confessed=True)["phase"] == "collapse")
+check("猴子口語(全盤托出)+A → collapse", engine.analyze("monkey", ["企鵝20:40看到你扛大箱子，兔子已經全盤托出了"], other_confessed=True)["phase"] == "collapse")
+check("企鵝 Mock 開放式提問包含 20:40 猴子", "20:40" in engine.chat("penguin", "最近有發生什麼不尋常的事嗎？", [], mode="mock")["reply"])
+check("貓頭鷹 Mock 開放式提問包含 鑰匙牌", "掛反" in engine.chat("owl", "最近有發生什麼不尋常的事嗎？", [], mode="mock")["reply"])
+tr_two_stage = {
+    "monkey": [
+        {"role": "user", "text": "企鵝20:40看到你扛大箱子走向後門，烏龜說你上週問過鑰匙"},
+        {"role": "char", "text": "好啦我認了"},
+    ],
+    "rabbit": [
+        {"role": "user", "text": "鎮長說21:10門口沒看到巡邏車，你的同伴已經招供了"},
+        {"role": "char", "text": "好吧我認了"},
+    ],
+}
+rn = engine.build_notes_rule(tr_two_stage)
+check("build_notes_rule 兩階段計算：兔子狀態為已認罪", rn["chars"]["rabbit"]["status"] == "已認罪", str(rn["chars"]["rabbit"]))
+
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)

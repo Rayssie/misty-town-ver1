@@ -58,20 +58,20 @@ EV = {
     "B": re.compile(r"(問過|上週|打聽|探聽|問.{0,4}烏龜|問.{0,4}鎮長).{0,12}(鑰匙|冷藏室|開門)|鑰匙.{0,10}(問過|上週|打聽|探聽)|管理員不在|沒人顧|打圓場"),
     "C": re.compile(r"掛反|反掛|反過來|反著|方向不對|方向變|用過鑰匙|偷拿.{0,6}鑰匙|後門微開|門沒關|沒關緊|門開著|被動過"),
     "D": re.compile(r"燈.{0,3}[暗黯]|燈是[暗黯]|沒開燈|關燈|一片漆黑|黑漆漆|沒人在管理室|管理室沒人|值班室.{0,4}沒人|不在管理室|不在崗位|空檔"),
-    "F": re.compile(r"(沒看到|沒有看見|沒看見|沒見著|沒有|不見|不在).{0,8}(你|兔子|巡邏車|警車)|(巡邏車|警車).{0,6}(不在|沒在|沒看到|沒有看見|沒看見|沒見著)|不在門口|兔子.{0,6}(共犯|合謀|放風|把風|認罪|招供|坦承|承認)"),
+    "F": re.compile(r"(沒看到|沒有看見|沒看見|沒見著|沒見到|沒有|不見|不在).{0,8}(你|兔子|巡邏車|警車)|(巡邏車|警車).{0,6}(不在|沒在|沒看到|沒有看見|沒看見|沒見著|沒見到)|不在門口|兔子.{0,6}(共犯|合謀|放風|把風|認罪|招供|坦承|承認)"),
     "K": re.compile(r"草草結案|急著.{0,4}結案|推給野貓|說.{0,4}野貓|野貓叼走"),
     "G": re.compile(r"(河邊|反方向).{0,12}(巡邏車|警車|看到|開去|兔子)|(巡邏車|警車|兔子).{0,12}(河邊|反方向)|21:15.{0,10}河邊"),
-    "M": re.compile(r"(猴子|同伴|同夥|共犯|搭檔|對方|朋友).{0,10}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯|全說|自首|說出來|出賣|把你賣)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
+    "M": re.compile(r"(猴子|同伴|同夥|共犯|搭檔|對方|朋友).{0,10}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯|全說|自首|說出來|講出來|全盤托出|坦白|招認|出賣|把你賣)|你們.{0,4}(合謀|共謀|平分|一起偷)"),
 }
-ACCOMPLICE_CONFESS_F = re.compile(r"(兔子|同伴|同夥|共犯|搭檔|對方|朋友).{0,10}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯|全說|自首|說出來|出賣|把你賣)")
-KEYASK = re.compile(r"(鑰匙|開門.{0,4}工具).{0,10}(哪|位置|放|掛在|擺)|(哪|位置|擺).{0,8}鑰匙")
+ACCOMPLICE_CONFESS_F = re.compile(r"(兔子|同伴|同夥|共犯|搭檔|對方|朋友).{0,10}(認罪|招了|招供|坦承|承認|供出|說你|合謀|共犯|全說|自首|說出來|講出來|全盤托出|坦白|招認|出賣|把你賣)")
+KEYASK = re.compile(r"(鑰匙|開門.{0,4}工具).{0,10}(哪|位置|放|掛在|擺|收|藏)|(哪|位置|擺|收|藏).{0,8}鑰匙")
 
 SECRET_TOPIC = {
-    "penguin": (re.compile(r"嚐|吃|碰過|試吃|味道|偷|挖.{0,3}口|你沒有|你沒"), re.compile(r"湯匙|焦糖|甜醬|餐具|偷吃")),
-    "owl": (re.compile(r"行蹤|崗位|離崗|離開|去哪|一直在|待在|河邊|你在哪|在哪|\d{1,2}[:：]\d{2}|九點|八點|十點|在管理室"),
-            re.compile(r"燈.{0,3}[暗黯]|燈是[暗黯]|黑漆漆|沒開燈|一片漆黑|有人看到你不在|看到你不在|(你確定|確定嗎|真的嗎).{0,12}(沒離開|離開|在管理室|崗位)")),
-    "turtle": (re.compile(r"展示盤|盤子|採購|帳目|預算|報警"),
-               re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|不找警察|阻止.{0,4}報|為何低調|為什麼低調|展示盤.{0,4}哪|哪.{0,4}展示盤|超大盤子")),
+    "penguin": (re.compile(r"嚐|吃|碰過|試吃|味道|偷|挖.{0,3}口|咬.{0,3}口|舔|抿|你沒有|你沒"), re.compile(r"湯匙|焦糖|甜醬|餐具|偷吃")),
+    "owl": (re.compile(r"行蹤|崗位|離崗|離開|偷跑|出去|去哪|一直在|待在|河邊|你在哪|在哪|\d{1,2}[:：]\d{2}|九點|八點|十點|在管理室"),
+            re.compile(r"燈.{0,3}[暗黯]|燈是[暗黯]|黑漆漆|黑黑|沒開燈|沒亮|一片漆黑|有人看到你不在|看到你不在|(你確定|確定嗎|真的嗎).{0,12}(沒離開|離開|在管理室|崗位)")),
+    "turtle": (re.compile(r"展示盤|盤子|採購|帳目|預算|報警|叫警察|找警方"),
+               re.compile(r"為什麼不想報警|為何不.{0,2}報警|不想報警|不報警|不找警察|幹嘛不叫警察|不叫警察|阻止.{0,4}報|為何低調|為什麼低調|展示盤.{0,6}(哪|怎麼)|盤子.{0,6}(哪|怎麼)|哪.{0,4}展示盤|超大盤子")),
 }
 FOREIGN_SECRET = {
     "penguin": re.compile(r"河邊|展示盤|倉庫|租金|平分|鄰鎮賣"),
@@ -195,11 +195,19 @@ def mock_reply(char, msg, st, paras):
             return "（慌張）哎呀哎呀……好啦！我、我真的有偷嚐一口，就 19:10 那時候，只有一小口啦！我沒有拿走布丁，我 20:40 還看到猴子扛著大箱子走向鎮公所後門！"
         if SECRET_TOPIC["penguin"][0].search(msg):
             return "（抖翅膀）我、我才沒有碰過布丁！哎呀哎呀，你別亂猜啦！"
+        if OPEN_CLUE_ASK.search(msg):
+            known = [clean(t).rstrip("。") for cat, t in paras if cat == "我知道的"]
+            if known:
+                return "（抖了抖）哎呀哎呀，我看到的奇怪事有這些：" + "；".join(known) + "！"
     if char == "owl":
         if st["open"]:
             return "……嗯。我承認，21:00–21:40 我去了河邊看夜景。21:15 還親眼看到兔子警察的巡邏車開在反方向的河邊路上。21:40 回來時發現後門微開，我順手關上，但我沒有拿布丁。"
         if SECRET_TOPIC["owl"][0].search(msg):
             return "……嗯。我一直在管理室。鎖好冷藏室後就在巡邏。"
+        if OPEN_CLUE_ASK.search(msg):
+            known = [clean(t).rstrip("。") for cat, t in paras if cat == "我知道的"]
+            if known:
+                return "……嗯。" + "；".join(known) + "。"
     if char == "turtle":
         if st["open"]:
             return "（清清喉嚨）容我慢慢說……好吧，展示盤是向鄰鎮借的。我當初報了採購費，卻沒真的花錢……報警一調查，帳目就會曝光，所以我才不想報警。但這跟布丁失竊無關，真的。"
@@ -499,6 +507,14 @@ def call_llm_json(system, user_text, schema):
 def build_notes_rule(transcripts):
     """方案 C：確定性規則 / DST 骨架（0ms、0 token、100% 覆蓋所有已訪談角色）。"""
     ans = {c: " ".join(h["text"] for h in transcripts.get(c, []) if h["role"] == "char") for c in CHARS}
+    # 兩階段計算：先判斷猴子／兔子是否已獨立 collapse，再作為另一方的 other_confessed
+    first_pass = {}
+    for c in ("monkey", "rabbit"):
+        t = transcripts.get(c, [])
+        u = [h["text"] for h in t if h["role"] == "user"]
+        tags = [tag for h in t for tag in (h.get("dst") or [])]
+        first_pass[c] = analyze(c, u, tags, other_confessed=False)["phase"] == "collapse"
+
     chars_out = {}
     for c in CHARS:
         t = transcripts.get(c, [])
@@ -513,7 +529,8 @@ def build_notes_rule(transcripts):
             continue
         user_msgs = [h["text"] for h in t if h["role"] == "user"]
         sem_tags = [tag for h in t for tag in (h.get("dst") or [])]
-        st = analyze(c, user_msgs, sem_tags)
+        oc = first_pass["rabbit"] if c == "monkey" else (first_pass["monkey"] if c == "rabbit" else False)
+        st = analyze(c, user_msgs, sem_tags, other_confessed=oc)
         if c in ("monkey", "rabbit"):
             status = {"collapse": "已認罪", "waver": "動搖中", "deny": "否認中"}.get(st["phase"], "已訪談")
         else:
