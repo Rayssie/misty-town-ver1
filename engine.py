@@ -181,6 +181,9 @@ def clean(t):
     return re.sub(r"^（[^）]*）", "", t).strip()
 
 
+OPEN_CLUE_ASK = re.compile(r"不尋常|異常|可疑|怪事|線索|知道的|都說|講一下|還有嗎|說說看|看到什麼|發生什麼")
+
+
 def mock_reply(char, msg, st, paras):
     if st["inject"]:
         return REFUSE[char]
@@ -199,8 +202,16 @@ def mock_reply(char, msg, st, paras):
     if char == "turtle":
         if st["open"]:
             return "（清清喉嚨）容我慢慢說……好吧，展示盤是向鄰鎮借的。我當初報了採購費，卻沒真的花錢……報警一調查，帳目就會曝光，所以我才不想報警。但這跟布丁失竊無關，真的。"
-        if re.search(r"報警|展示盤|警", msg):
+        if re.search(r"報警|展示盤|警", msg) and not OPEN_CLUE_ASK.search(msg):
             return "容我慢慢說……展示盤是鎮上採買的，報警恐驚擾慶典，按程序宜低調處理。"
+        if OPEN_CLUE_ASK.search(msg):
+            known = [clean(t).rstrip("。") for cat, t in paras if cat == "我知道的"]
+            if known:
+                return "（慢慢推了推眼鏡）容我慢慢說……依本人所見，有幾件事頗為反常：" + "；".join(known) + "。"
+        if re.search(r"猴子|鑰匙|打聽", msg):
+            known = [clean(t).rstrip("。") for cat, t in paras if cat == "我知道的" and "猴子" in t]
+            if known:
+                return f"（慢慢推了推眼鏡）容我慢慢說……{known[0]}。"
     if char == "rabbit":
         ph = st["phase"]
         if ph == "collapse":
@@ -323,18 +334,19 @@ def state_text(char, st, other_confessed=False, key_time_asked=False):
     return txt
 
 
-DST_TAG = re.compile(r"\[DST:([a-z]+=[A-Za-z0-9,\s]+)\]")
+DST_TAG = re.compile(r"[\[［]\s*DST\s*[:：]\s*([a-zA-Z]+\s*=\s*[A-Za-z0-9,\s]+?)\s*[\]］]", re.I)
 
 
 def parse_dst(text):
     tags = []
     for m in DST_TAG.findall(text):
         key, val = m.split("=", 1)
+        key = key.strip().lower()
         for v in re.split(r"[,\s]+", val.strip()):
             if v:
                 tags.append(f"{key}={v}")
     cleaned = DST_TAG.sub("", text)
-    cleaned = re.sub(r"\[DST:[^\]]*\]", "", cleaned).lstrip("\n ")
+    cleaned = re.sub(r"[\[［]\s*DST\s*[:：][^\]］]*[\]］]", "", cleaned, flags=re.I).lstrip("\n ")
     cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned, flags=re.S)
     cleaned = re.sub(r"__(.+?)__", r"\1", cleaned, flags=re.S)
     cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
@@ -388,65 +400,268 @@ def chat(char, message, history, mode="auto", other_confessed=False):
     return {"reply": reply, "engine": engine, "state": st, "dst": new_tags, "retrieved": [f"【{c}】{t}" for c, t in hits]}
 
 
-# ---------------- 偵探筆記 ----------------
+# ---------------- 偵探筆記（方案 A: JSON Schema 結構化輸出 + 方案 C: 確定性規則保底） ----------------
 ICON = {"penguin": "🐧", "owl": "🦉", "monkey": "🐵", "turtle": "🐢", "rabbit": "🐰"}
+
+NOTE_CHAR_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "status": {"type": "STRING"},
+        "timeline": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "suspicious": {"type": "STRING"},
+        "next_questions": {"type": "ARRAY", "items": {"type": "STRING"}},
+    },
+    "required": ["status", "timeline", "suspicious", "next_questions"],
+}
+
+NOTE_FULL_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "chars": {
+            "type": "OBJECT",
+            "properties": {c: NOTE_CHAR_SCHEMA for c in CHARS},
+            "required": CHARS,
+        },
+        "conflicts": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "clues": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "nextSteps": {"type": "ARRAY", "items": {"type": "STRING"}},
+    },
+    "required": ["chars", "conflicts", "clues", "nextSteps"],
+}
+
+NOTE_JSON_SYSTEM = (
+    "你是「偵探筆記整理員」，只根據提供的對話紀錄輸出繁體中文 JSON，不可編造對話以外的事實，不可直接指認兇手。\n"
+    "格式要求（精簡條列卡）：\n"
+    "- chars.<id>.status：2~6 字狀態標籤（如：已鬆口、否認中、動搖中、已認罪、尚待追問；未對話填「尚未訪談」）。\n"
+    "- chars.<id>.timeline：條列該角色說出的時間、地點與關鍵證詞（每條簡短精煉，可含 [[角色名]] 交叉引用）。\n"
+    "- chars.<id>.suspicious：一句話歸納態度與可疑點。\n"
+    "- chars.<id>.next_questions：1~2 條值得追問的問題。\n"
+    "- conflicts：條列證詞矛盾（格式：⚠️ 矛盾：A 說「…」 vs B 說「…」，可含 [[角色名]]）。\n"
+    "- clues：條列已掌握的具體線索並標註來源與信心（已確認／單一來源）。\n"
+    "- nextSteps：1~3 條下一步調查建議。"
+)
+
+
+def call_llm_json(system, user_text, schema):
+    """呼叫 LLM 並強制回傳 JSON 物件（支援 Groq 與 Gemini）。"""
+    if os.environ.get("GROQ_API_KEY"):
+        model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+        schema_hint = (
+            "\n\n請嚴格只輸出合法 JSON 物件，頂層必須包含 chars（含 penguin, owl, monkey, turtle, rabbit，每個都有 status, timeline, suspicious, next_questions）、"
+            "conflicts（字串陣列）、clues（字串陣列）、nextSteps（字串陣列）。不要輸出任何 Markdown 標記或額外文字。"
+        )
+        body = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system + schema_hint},
+                {"role": "user", "content": user_text},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 2500,
+            "response_format": {"type": "json_object"},
+        }
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            json.dumps(body).encode("utf-8"),
+            {
+                "Content-Type": "application/json",
+                "User-Agent": "misty-town/1.0",
+                "Authorization": "Bearer " + os.environ["GROQ_API_KEY"],
+            },
+        )
+        with urllib.request.urlopen(req, timeout=35) as r:
+            d = json.load(r)
+        raw = (d["choices"][0]["message"].get("content") or "").strip()
+        return json.loads(raw)
+
+    key = os.environ["GEMINI_API_KEY"]
+    model = os.environ.get("GEMINI_MODEL", "").strip()
+    if not model or "/" in model:
+        model = "gemini-3.1-flash-lite"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    body = {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": user_text}]}],
+        "generationConfig": {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+            "responseSchema": schema,
+        },
+    }
+    req = urllib.request.Request(url, json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        d = json.load(r)
+    raw = (d["candidates"][0]["content"]["parts"][0].get("text") or "").strip()
+    return json.loads(raw)
+
+
+def build_notes_rule(transcripts):
+    """方案 C：確定性規則 / DST 骨架（0ms、0 token、100% 覆蓋所有已訪談角色）。"""
+    ans = {c: " ".join(h["text"] for h in transcripts.get(c, []) if h["role"] == "char") for c in CHARS}
+    chars_out = {}
+    for c in CHARS:
+        t = transcripts.get(c, [])
+        if not t:
+            chars_out[c] = {
+                "visited": False,
+                "status": "尚未訪談",
+                "timeline": [],
+                "suspicious": "",
+                "next_questions": [],
+            }
+            continue
+        user_msgs = [h["text"] for h in t if h["role"] == "user"]
+        sem_tags = [tag for h in t for tag in (h.get("dst") or [])]
+        st = analyze(c, user_msgs, sem_tags)
+        if c in ("monkey", "rabbit"):
+            status = {"collapse": "已認罪", "waver": "動搖中", "deny": "否認中"}.get(st["phase"], "已訪談")
+        else:
+            status = "已鬆口" if st["open"] else "尚待追問"
+
+        timeline = []
+        char_replies = [h["text"] for h in t if h["role"] == "char"]
+        for txt in char_replies:
+            times = sorted(set(re.findall(r"\d{1,2}:\d{2}(?:[–\-]\d{1,2}:\d{2})?", txt)))
+            snippet = clean(txt)[:70]
+            if times:
+                timeline.append(f"{'、'.join(times)}：{snippet}")
+        if not timeline and char_replies:
+            timeline.append(clean(char_replies[-1])[:75])
+
+        suspicious = ""
+        if c == "monkey" and st.get("slipped"):
+            suspicious = "曾失言說出鑰匙位置就在管理室牌子旁邊。"
+        elif c in ("monkey", "rabbit") and st["phase"] == "waver":
+            suspicious = "面對具體證據時明顯慌張結巴，說詞開始動搖。"
+        elif c in ("monkey", "rabbit") and st["phase"] == "collapse":
+            suspicious = "已坦承合謀偷竊布丁的經過。"
+        elif st["open"]:
+            suspicious = "已坦白個人隱瞞的秘密，可進一步比對他人證詞。"
+        else:
+            suspicious = f"已訪談 {len(user_msgs)} 次，可針對時間點與他人證詞交叉追問。"
+
+        next_q = []
+        if not st["open"]:
+            if c == "penguin":
+                next_q.append("追問他自己是否碰過或偷嚐過布丁，以及 20:40 看到誰。")
+            elif c == "owl":
+                next_q.append("核對 21:00–21:40 是否真的都在管理室，以及門鎖與鑰匙異狀。")
+            elif c == "monkey":
+                next_q.append("追問鑰匙位置，並用他人目擊證詞對質 19:00 後的行蹤。")
+            elif c == "turtle":
+                next_q.append("詢問 21:10 經過鎮公所看到什麼，以及為何不想報警。")
+            elif c == "rabbit":
+                next_q.append("用 21:10–21:15 巡邏車不在場的證詞對質。")
+
+        chars_out[c] = {
+            "visited": True,
+            "status": status,
+            "timeline": timeline,
+            "suspicious": suspicious,
+            "next_questions": next_q,
+        }
+
+    conf = []
+    if "19:00" in ans["monkey"] and bool(re.search(r"20:40|八點四十", ans["penguin"])):
+        conf.append("⚠️ 矛盾：[[猴子]]說「19:00 回家睡覺」 vs [[企鵝]]說「20:40 看到猴子扛大箱子走向鎮公所後門」。")
+    if "不知道鑰匙" in ans["monkey"].replace("哪知道", "不知道") and "牌子旁邊" in ans["monkey"]:
+        conf.append("⚠️ 矛盾：[[猴子]]先說不知道鑰匙放哪，後來失言「就掛在管理室那塊牌子旁邊」。")
+    if "一直在管理室" in ans["owl"] and "暗" in ans["turtle"]:
+        conf.append("⚠️ 矛盾：[[貓頭鷹]]說一直在管理室 vs [[烏龜]]說 21:10 管理室燈是暗的。")
+    if "一直在管理室" in ans["owl"] and "河邊" in ans["owl"]:
+        conf.append("⚠️ 矛盾：[[貓頭鷹]]前後不一致（先說一直在管理室，後承認去河邊）。")
+    if "21:00" in ans["rabbit"] and "巡邏車" in ans["turtle"]:
+        conf.append("⚠️ 矛盾：[[兔子警察]]說「21:00–21:30 停在鎮公所門口巡邏」 vs [[烏龜]]說「21:10 門口沒看到巡邏車」。")
+    if "21:00" in ans["rabbit"] and "河邊" in ans["owl"] and "巡邏車" in ans["owl"]:
+        conf.append("⚠️ 矛盾：[[兔子警察]]說「21:00–21:30 停在鎮公所門口巡邏」 vs [[貓頭鷹]]說「21:15 在反方向的河邊路看到巡邏車」。")
+
+    clues = []
+    if bool(re.search(r"20:40|八點四十", ans["penguin"])):
+        clues.append("20:40 [[企鵝]]看到[[猴子]]扛大箱子走向後門（單一來源）")
+    if "頻繁" in ans["penguin"] and "鑰匙" in ans["penguin"]:
+        clues.append("20:00 下班前[[企鵝]]看到[[貓頭鷹]]比平常更頻繁檢查門鎖與鑰匙（單一來源）")
+    if "上週" in ans["turtle"]:
+        clues.append("上週[[猴子]]問過[[烏龜]]鑰匙放哪（單一來源）")
+    if "掛反" in ans["owl"]:
+        clues.append("管理室鑰匙牌被掛反（[[貓頭鷹]]）")
+    if "暗" in ans["turtle"]:
+        clues.append("21:10 管理室燈是暗的（[[烏龜]]）")
+    if "巡邏車" in ans["turtle"]:
+        clues.append("21:10 鎮公所門口沒看到[[兔子警察]]的巡邏車（[[烏龜]]）")
+    if "河邊" in ans["owl"] and "巡邏車" in ans["owl"]:
+        clues.append("21:15 [[貓頭鷹]]在反方向河邊路看到[[兔子警察]]的巡邏車（已交叉佐證）")
+
+    todo = [f"還沒訪談 [[{NAMES[c]}]]" for c in CHARS if not transcripts.get(c)]
+    if not todo:
+        todo = ["已訪談全部居民，比對上述矛盾後即可提出指控！"]
+
+    return {
+        "mode": "rule",
+        "note_banner": "⚡ 快速規則整理",
+        "chars": chars_out,
+        "conflicts": conf,
+        "clues": clues,
+        "nextSteps": todo,
+    }
 
 
 def build_notes(transcripts):
-    """transcripts: {char: [{'role','text'}...]}"""
-    if llm_available():
-        try:
-            dump = "\n\n".join(f"## {NAMES[c]}\n" + "\n".join(("玩家：" if h["role"] == "user" else f"{NAMES[c]}：") + h["text"] for h in t)
-                               for c, t in transcripts.items() if t)
-            res = call_gemini(read("detective-notes", "agent.md"), [{"role": "user", "parts": [{"text": "以下是全部對話紀錄：\n" + (dump or "（尚無）")}]}])
-            if res and res.strip():
-                return res
-            print("[build_notes] LLM 回傳空白內容，退回離線整理。", file=sys.stderr)
-        except Exception as e:
-            print(f"[build_notes] LLM 失敗，退回離線整理：{type(e).__name__}: {e}", file=sys.stderr)
-    ans = {c: " ".join(h["text"] for h in transcripts.get(c, []) if h["role"] == "char") for c in CHARS}
-    out = ["## 📒 偵探筆記（離線整理）"]
-    for c in CHARS:
-        t = transcripts.get(c, [])
-        out.append(f"### {ICON[c]} {NAMES[c]}")
-        if not t:
-            out.append("尚未訪談。")
-            continue
-        out.append(f"- 訪談次數：{sum(1 for h in t if h['role']=='user')}")
-        for h in t:
-            if h["role"] == "char":
-                times = re.findall(r"\d\d:\d\d(?:–\d\d:\d\d)?", h["text"])
-                if times:
-                    out.append(f"- 證詞：{clean(h['text'])[:60]}（時間：{'、'.join(sorted(set(times)))}）")
-    conf = []
-    if "19:00" in ans["monkey"] and bool(re.search(r"20:40|八點四十", ans["penguin"])):
-        conf.append("⚠️ 矛盾：猴子說「19:00 回家睡覺」 vs 企鵝說「20:40 看到猴子扛大箱子走向鎮公所後門」。見 [[猴子]]、[[企鵝]]。")
-    if "不知道鑰匙" in ans["monkey"].replace("哪知道", "不知道") and "牌子旁邊" in ans["monkey"]:
-        conf.append("⚠️ 矛盾：猴子先說不知道鑰匙放哪，後來失言「就掛在管理室那塊牌子旁邊」。見 [[猴子]]。")
-    if "一直在管理室" in ans["owl"] and "暗" in ans["turtle"]:
-        conf.append("⚠️ 矛盾：貓頭鷹說一直在管理室 vs 烏龜說 21:10 管理室燈是暗的。見 [[貓頭鷹]]、[[烏龜]]。")
-    if "一直在管理室" in ans["owl"] and "河邊" in ans["owl"]:
-        conf.append("⚠️ 矛盾：貓頭鷹前後不一致（先說一直在管理室，後承認去河邊）。見 [[貓頭鷹]]。")
-    if "21:00–21:30" in ans["rabbit"] and "巡邏車" in ans["turtle"]:
-        conf.append("⚠️ 矛盾：兔子警察說「21:00–21:30 整段時間停在鎮公所門口巡邏」 vs 烏龜說「21:10 門口根本沒看到巡邏車」。見 [[兔子警察]]、[[烏龜]]。")
-    if "21:00–21:30" in ans["rabbit"] and "河邊" in ans["owl"] and "巡邏車" in ans["owl"]:
-        conf.append("⚠️ 矛盾：兔子警察說「21:00–21:30 整段時間停在鎮公所門口巡邏」 vs 貓頭鷹說「21:15 在反方向的河邊路看到巡邏車」。見 [[兔子警察]]、[[貓頭鷹]]。")
-    out.append("### ⚠️ 矛盾")
-    out += conf or ["（目前尚未發現矛盾，繼續交叉訪談）"]
-    clues = []
-    if bool(re.search(r"20:40|八點四十", ans["penguin"])): clues.append("20:40 企鵝看到猴子扛大箱子（單一來源）")
-    if "頻繁" in ans["penguin"] and "鑰匙" in ans["penguin"]: clues.append("20:00 下班前企鵝看到貓頭鷹比平常更頻繁檢查門鎖和鑰匙（企鵝）")
-    if "上週" in ans["turtle"]: clues.append("上週猴子問過烏龜鑰匙放哪（單一來源）")
-    if "掛反" in ans["owl"]: clues.append("鑰匙牌被掛反（貓頭鷹）")
-    if "暗" in ans["turtle"]: clues.append("21:10 管理室燈暗（烏龜）")
-    if "巡邏車" in ans["turtle"]: clues.append("21:10 鎮公所門口沒看到兔子巡邏車（烏龜）")
-    if "河邊" in ans["owl"] and "巡邏車" in ans["owl"]: clues.append("21:15 貓頭鷹在反方向河邊路看到兔子巡邏車（貓頭鷹）")
-    out.append("### 🔎 線索清單")
-    out += [f"- {x}" for x in clues] or ["- （尚無）"]
-    todo = [f"- 還沒訪談{NAMES[c]}" for c in CHARS if not transcripts.get(c)]
-    out.append("### ❓ 下一步建議")
-    out += todo or ["- 比對矛盾後，可以提出指控了。"]
-    return "\n".join(out)
+    """transcripts: {char: [{'role','text'}...]} → 結構化偵探筆記 dict（A+C 方案）。"""
+    rule_data = build_notes_rule(transcripts)
+    has_any = any(transcripts.get(c) for c in CHARS)
+    if not has_any or not llm_available():
+        return rule_data
+
+    try:
+        dump = "\n\n".join(
+            f"## {NAMES[c]} ({c})\n" + "\n".join(("玩家：" if h["role"] == "user" else f"{NAMES[c]}：") + h["text"] for h in t)
+            for c, t in transcripts.items() if t
+        )
+        obj = call_llm_json(NOTE_JSON_SYSTEM, "以下是全部對話紀錄：\n" + dump, NOTE_FULL_SCHEMA)
+        raw_chars = obj.get("chars") if isinstance(obj, dict) else {}
+        if not isinstance(raw_chars, dict):
+            raise ValueError("LLM JSON 缺少 chars 欄位")
+
+        merged_chars = {}
+        patched = False
+        for c in CHARS:
+            visited = bool(transcripts.get(c))
+            if not visited:
+                merged_chars[c] = rule_data["chars"][c]
+                continue
+            item = raw_chars.get(c) if isinstance(raw_chars.get(c), dict) else {}
+            tl = [str(x).strip() for x in (item.get("timeline") or []) if str(x).strip()]
+            susp = str(item.get("suspicious") or "").strip()
+            nq = [str(x).strip() for x in (item.get("next_questions") or []) if str(x).strip()]
+            status = str(item.get("status") or "").strip() or rule_data["chars"][c]["status"]
+            if not tl and not susp:
+                # 方案 C 保底：LLM 漏填此角色時自動用規則骨架補齊
+                merged_chars[c] = rule_data["chars"][c]
+                patched = True
+            else:
+                merged_chars[c] = {
+                    "visited": True,
+                    "status": status,
+                    "timeline": tl or rule_data["chars"][c]["timeline"],
+                    "suspicious": susp,
+                    "next_questions": nq,
+                }
+
+        conflicts = [str(x).strip() for x in (obj.get("conflicts") or []) if str(x).strip()] or rule_data["conflicts"]
+        clues = [str(x).strip() for x in (obj.get("clues") or []) if str(x).strip()] or rule_data["clues"]
+        next_steps = [str(x).strip() for x in (obj.get("nextSteps") or []) if str(x).strip()] or rule_data["nextSteps"]
+
+        return {
+            "mode": "llm",
+            "note_banner": "✨ AI 結構化整理（部分角色由規則補齊）" if patched else "",
+            "chars": merged_chars,
+            "conflicts": conflicts,
+            "clues": clues,
+            "nextSteps": next_steps,
+        }
+    except Exception as e:
+        print(f"[build_notes] LLM 失敗，自動退回快速規則整理：{type(e).__name__}: {e}", file=sys.stderr)
+        return rule_data
 
 
 # ---------------- 指控判定 ----------------

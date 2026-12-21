@@ -130,7 +130,8 @@ tr_zh = {
     "monkey": [{"role": "user", "text": "昨晚你在哪？"}, {"role": "char", "text": "我 19:00 就回家睡覺了！"}],
 }
 notes_zh = engine.build_notes(tr_zh)
-check("Flaw 10: build_notes 辨識企鵝中文「八點四十」", "20:40" in notes_zh and "矛盾" in notes_zh, notes_zh)
+notes_zh_str = str(notes_zh)
+check("Flaw 10: build_notes 辨識企鵝中文「八點四十」", "20:40" in notes_zh_str and "矛盾" in notes_zh_str, notes_zh_str)
 v_zh = engine.judge("monkey", "企鵝八點四十看到猴子扛大箱子走向後門", tr_zh)
 check("Flaw 10: judge 離線模式辨識企鵝中文「八點四十」為證據 A", "A　企鵝 20:40 目擊：✅ 有效" in v_zh, v_zh)
 

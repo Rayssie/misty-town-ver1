@@ -126,6 +126,25 @@ function renderSwitcher() {
   }
 }
 
+function setEngineBadge(engineName) {
+  const nameEl = $("#dialog-name");
+  if (!nameEl) return;
+  let badge = $("#dialog-engine-badge");
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.id = "dialog-engine-badge";
+    badge.style.cssText = "margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:500;background:rgba(230,190,106,0.16);border:1px solid rgba(230,190,106,0.4);color:#f3d285;vertical-align:middle;";
+    nameEl.insertAdjacentElement("afterend", badge);
+  }
+  if (engineName && engineName.startsWith("mock")) {
+    badge.textContent = "⚡ 離線規則回覆";
+    badge.style.display = "inline-block";
+  } else {
+    badge.textContent = "";
+    badge.style.display = "none";
+  }
+}
+
 // ---------------- 對話畫面渲染 ----------------
 function renderDialogue() {
   renderSwitcher();
@@ -136,8 +155,10 @@ function renderDialogue() {
   $("#input-target-label").textContent = `向「${c.n}」提問（Enter 送出，Esc 關閉）`;
 
   const charReplies = log[cur].filter(m => m.role === "char");
-  const latest = charReplies.length ? charReplies[charReplies.length - 1].text : c.hi;
+  const lastObj = charReplies.length ? charReplies[charReplies.length - 1] : null;
+  const latest = lastObj ? lastObj.text : c.hi;
   $("#dialog-text").textContent = latest;
+  setEngineBadge(lastObj ? lastObj.engine : "");
 }
 
 // ---------------- 右上角「新線索!」提示 ----------------
@@ -233,8 +254,11 @@ async function send() {
     const r = await post("/api/chat", { char: reqChar, message: q, history: log[reqChar], other_confessed: otherConfessed });
     const text = r.reply || ("（錯誤）" + (r.error || "角色暫時沒有回應，請再問一次"));
     if (r.state && r.state.phase === "collapse") confessed[reqChar] = true;
-    if (cur === reqChar) $("#dialog-text").textContent = text;
-    log[reqChar].push({ role: "user", text: q }, { role: "char", text, dst: r.dst || [] });
+    if (cur === reqChar) {
+      $("#dialog-text").textContent = text;
+      setEngineBadge(r.engine || "");
+    }
+    log[reqChar].push({ role: "user", text: q }, { role: "char", text, dst: r.dst || [], engine: r.engine || "" });
     isSaved = false;
     $("#saveBtn").textContent = "💾 存檔";
     checkNewClues(reqChar, r);
@@ -448,11 +472,30 @@ function parseNotes(raw) {
   return data;
 }
 
+function normalizeStructuredNotes(raw) {
+  // 支援新格式（後端直接回傳 JSON 物件）與舊格式（Markdown 字串相容）
+  if (raw && typeof raw === "object" && raw.chars) {
+    return {
+      mode: raw.mode || "llm",
+      note_banner: raw.note_banner || "",
+      conflicts: Array.isArray(raw.conflicts) ? raw.conflicts : [],
+      clues: Array.isArray(raw.clues) ? raw.clues : [],
+      nextSteps: Array.isArray(raw.nextSteps) ? raw.nextSteps : [],
+      chars: raw.chars
+    };
+  }
+  return parseNotes(typeof raw === "string" ? raw : "");
+}
+
 function isCharVisited(charId, data) {
   if (log[charId] && log[charId].length > 0) return true;
-  const items = (data && data.chars[charId]) || [];
-  if (!items.length) return false;
-  return !items.every(it => it.type !== "table" && /尚未訪談/.test(it.text));
+  const entry = data && data.chars && data.chars[charId];
+  if (!entry) return false;
+  if (!Array.isArray(entry) && typeof entry === "object") {
+    return Boolean(entry.visited);
+  }
+  if (!entry.length) return false;
+  return !entry.every(it => it.type !== "table" && /尚未訪談/.test(it.text));
 }
 
 function renderTableHtml(table) {
@@ -487,23 +530,45 @@ function renderMixedItems(items) {
   return parts.join("");
 }
 
+function renderCompactCharCard(entry) {
+  const timeline = Array.isArray(entry.timeline) ? entry.timeline : [];
+  const nextQ = Array.isArray(entry.next_questions) ? entry.next_questions : [];
+  const susp = (entry.suspicious || "").trim();
+
+  const tlHtml = timeline.length
+    ? `<div class="nb-section"><h4 class="nb-section-head">🕒 時間線證詞</h4>${renderMixedItems(timeline)}</div>`
+    : "";
+  const suspHtml = susp
+    ? `<div class="nb-section"><h4 class="nb-section-head">👀 態度與可疑點</h4><div class="nb-conflict-card" style="border-color:rgba(230,190,106,0.35);background:rgba(230,190,106,0.08);">${formatNoteInline(susp)}</div></div>`
+    : "";
+  const nqHtml = nextQ.length
+    ? `<div class="nb-section"><h4 class="nb-section-head">❓ 建議追問</h4>${renderMixedItems(nextQ)}</div>`
+    : "";
+  return tlHtml + suspHtml + nqHtml;
+}
+
 function buildNotePageHtml(data, tabId) {
+  const bannerHtml = data.note_banner
+    ? `<div class="nb-banner" style="margin-bottom:12px;padding:6px 12px;border-radius:8px;font-size:13px;background:rgba(230,190,106,0.14);border:1px solid rgba(230,190,106,0.4);color:#f5d58a;">${escapeHtml(data.note_banner)}</div>`
+    : "";
+
   if (tabId === "overview") {
-    const conflictItems = data.conflicts.filter(c => (c && c.type === "table") || !/^（?目前尚未發現矛盾/.test(c));
+    const conflictItems = (data.conflicts || []).filter(c => (c && c.type === "table") || !/^（?目前尚未發現矛盾/.test(c));
     const conflictHtml = conflictItems.length
       ? conflictItems.map(c => (c && c.type === "table") ? renderTableHtml(c) : `<div class="nb-conflict-card">${formatNoteInline(c)}</div>`).join("")
       : `<div class="nb-empty" style="padding:16px;">目前尚未發現證詞矛盾，繼續交叉訪談居民吧！</div>`;
 
-    const clueItems = data.clues.filter(c => (c && c.type === "table") || !/^（?尚無/.test(c));
+    const clueItems = (data.clues || []).filter(c => (c && c.type === "table") || !/^（?尚無/.test(c));
     const clueHtml = clueItems.length
       ? renderMixedItems(clueItems)
       : `<div class="nb-empty" style="padding:14px;">尚未收集到具體線索。</div>`;
 
-    const nextHtml = data.nextSteps.length
+    const nextHtml = (data.nextSteps || []).length
       ? renderMixedItems(data.nextSteps)
       : `<div class="nb-empty" style="padding:14px;">比對現有矛盾後，就可以提出指控了！</div>`;
 
     return `
+      ${bannerHtml}
       <div class="nb-section">
         <h4 class="nb-section-head">⚠️ 證詞矛盾</h4>
         ${conflictHtml}
@@ -520,18 +585,31 @@ function buildNotePageHtml(data, tabId) {
   }
 
   const c = CH[tabId];
-  const items = data.chars[tabId] || [];
+  const entry = data.chars && data.chars[tabId];
   const visited = isCharVisited(tabId, data);
+  const isStructured = entry && !Array.isArray(entry) && typeof entry === "object";
+  const statusBadge = isStructured && entry.status
+    ? `<span class="nb-status-badge" style="display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(230,190,106,0.2);border:1px solid rgba(230,190,106,0.5);color:#ffe4a0;">${escapeHtml(entry.status)}</span>`
+    : "";
 
-  const bodyHtml = !visited || !items.length
-    ? `<div class="nb-empty">尚未訪談「${escapeHtml(c.n)}」，先去和這位居民聊聊吧！</div>`
-    : renderMixedItems(items);
+  let bodyHtml = "";
+  if (!visited) {
+    bodyHtml = `<div class="nb-empty">尚未訪談「${escapeHtml(c.n)}」，先去和這位居民聊聊吧！</div>`;
+  } else if (isStructured) {
+    bodyHtml = renderCompactCharCard(entry) || `<div class="nb-empty">已訪談「${escapeHtml(c.n)}」，可點擊「整理最新證詞」更新內容。</div>`;
+  } else {
+    const items = Array.isArray(entry) ? entry : [];
+    bodyHtml = items.length
+      ? renderMixedItems(items)
+      : `<div class="nb-empty">已訪談「${escapeHtml(c.n)}」，可點擊「整理最新證詞」更新內容。</div>`;
+  }
 
   return `
+    ${bannerHtml}
     <div class="nb-char-header">
       <img src="${c.img}" alt="${escapeHtml(c.n)}">
       <div>
-        <div class="nb-char-title">${escapeHtml(c.n)}</div>
+        <div class="nb-char-title">${escapeHtml(c.n)}${statusBadge}</div>
         <div class="nb-char-role">${escapeHtml(c.role)}</div>
       </div>
     </div>
@@ -594,24 +672,36 @@ $("#mkn").onclick = async () => {
     renderNotebook(lastNotesData, curNoteTab);
     return;
   }
+  const prevData = lastNotesData;
   isMakingNotes = true;
   btn.disabled = true;
-  wrap.className = "nb-empty";
-  wrap.textContent = "📒 正在整理最新證詞…";
+  const oldLabel = btn.textContent;
+  btn.textContent = "📒 整理中…";
+  if (!prevData) {
+    wrap.className = "nb-empty";
+    wrap.textContent = "📒 正在整理最新證詞…";
+  }
   try {
     const r = await post("/api/notes", { transcripts: log });
     if (r.notes) {
-      lastNotesData = parseNotes(r.notes);
+      lastNotesData = normalizeStructuredNotes(r.notes);
       lastNotesKey = key;
       renderNotebook(lastNotesData, "overview", "next");
+    } else if (prevData) {
+      renderNotebook(prevData, curNoteTab);
     } else {
       wrap.textContent = r.error || "無法整理筆記";
     }
   } catch (err) {
-    wrap.textContent = err.message || "連線失敗，無法整理筆記";
+    if (prevData) {
+      renderNotebook({ ...prevData, note_banner: `⚠️ ${err.message || "連線失敗"}（已保留上一版筆記）` }, curNoteTab);
+    } else {
+      wrap.textContent = err.message || "連線失敗，無法整理筆記";
+    }
   } finally {
     isMakingNotes = false;
     btn.disabled = false;
+    btn.textContent = oldLabel;
   }
 };
 
