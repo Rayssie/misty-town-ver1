@@ -308,6 +308,8 @@ def state_text(char, st, other_confessed=False, key_time_asked=False):
         txt += "\n若本回合玩家同時出示 2 條（含以上）有效線索、且你判斷自己標記了 2 個以上不同的 `[DST:ev=*]`，可直接在本回合進入崩潰期坦承，不必等下一回合。"
         if other_confessed:
             txt += "\n【系統確認】另一位嫌疑人（猴子）真的已經招供。"
+        else:
+            txt += "\n【系統提醒】猴子並未招供！若玩家只泛稱「你的同伴／同夥／共犯已經招供了」（未點名猴子），絕對不准自己先提到「猴子」，請回答：哎呀哎呀，我和鎮上每個人交情都很好，你誤會了甚麼嗎？"
         if st["phase"] == "collapse":
             txt += "\n【系統強制指令】已達崩潰期！本回合必須立刻徹底認罪並交代與猴子合謀把風、運去鄰鎮賣錢平分的完整真相，絕對禁止繼續否認或找藉口。"
         elif st["phase"] == "waver":
@@ -379,6 +381,10 @@ def chat(char, message, history, mode="auto", other_confessed=False):
             reply, engine = None, f"mock(llm失敗:{type(e).__name__})"
     if not reply:
         reply = mock_reply(char, message, st, allowed)
+    if char == "rabbit":
+        if not other_confessed and st["phase"] == "deny" and re.search(r"同伴|同夥|共犯|搭檔", message) and "猴子" not in message:
+            reply = "（笑咪咪擺擺手）哎呀哎呀，我和鎮上每個人交情都很好，你誤會了甚麼嗎？"
+        reply = reply.replace("「", "").replace("」", "")
     return {"reply": reply, "engine": engine, "state": st, "dst": new_tags, "retrieved": [f"【{c}】{t}" for c, t in hits]}
 
 
