@@ -313,7 +313,8 @@ def state_text(char, st, other_confessed=False, key_time_asked=False):
         txt = (f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}；"
                f"鑰匙位置被問次數：{st['key_asks']}；本次是否觸發失言：{st['slip_now']}；先前是否已失言：{st['slipped']}；"
                f"兔子是否已招供：{other_confessed}")
-        txt += "\n若本回合玩家同時出示 2 條（含以上）有效線索、且你判斷自己標記了 2 個以上不同的 `[DST:ev=*]`，可直接在本回合進入崩潰期坦承，不必等下一回合。"
+        if st["phase"] != "collapse":
+            txt += "\n【系統嚴格禁令】目前尚未達崩潰期！本回合絕對禁止認罪，也絕不可提及合謀、放風、把風、平分、鄰鎮變賣或自家倉庫。"
         if other_confessed:
             txt += "\n【系統確認】另一位嫌疑人（兔子警察）真的已經招供。"
         if st["phase"] == "collapse":
@@ -325,7 +326,8 @@ def state_text(char, st, other_confessed=False, key_time_asked=False):
         return txt
     if char == "rabbit":
         txt = f"目前階段：{st['phase']}（deny=否認期 waver=動搖期 collapse=崩潰期）；已出示證據：{st['evidence'] or '無'}；猴子是否已招供：{other_confessed}"
-        txt += "\n若本回合玩家同時出示 2 條（含以上）有效線索、且你判斷自己標記了 2 個以上不同的 `[DST:ev=*]`，可直接在本回合進入崩潰期坦承，不必等下一回合。"
+        if st["phase"] != "collapse":
+            txt += "\n【系統嚴格禁令】目前尚未達崩潰期！本回合絕對禁止認罪，也絕不可提及合謀、放風、把風、平分、鄰鎮變賣或自家倉庫。"
         if other_confessed:
             txt += "\n【系統確認】另一位嫌疑人（猴子）真的已經招供。"
         else:
@@ -344,6 +346,9 @@ def state_text(char, st, other_confessed=False, key_time_asked=False):
 
 
 DST_TAG = re.compile(r"[\[［]\s*DST\s*[:：]\s*([a-zA-Z]+\s*=\s*[A-Za-z0-9,\s]+?)\s*[\]］]", re.I)
+
+
+EARLY_CONFESS_LEAK = re.compile(r"我認了|合謀|放風|把風|平分|鄰鎮.{0,4}(賣|變賣)|藏在.{0,4}倉庫|偷走.{0,4}布丁|幫.{0,4}(猴子|兔子).{0,4}(放|把)")
 
 
 def parse_dst(text):
@@ -401,6 +406,8 @@ def chat(char, message, history, mode="auto", other_confessed=False):
         except Exception as e:  # 失敗退回離線模式
             reply, engine = None, f"mock(llm失敗:{type(e).__name__})"
     if not reply:
+        reply = mock_reply(char, message, st, allowed)
+    if char in ("monkey", "rabbit") and st["phase"] != "collapse" and EARLY_CONFESS_LEAK.search(reply):
         reply = mock_reply(char, message, st, allowed)
     if char == "rabbit":
         if not other_confessed and st["phase"] == "deny" and re.search(r"同伴|同夥|共犯|搭檔", message) and "猴子" not in message:

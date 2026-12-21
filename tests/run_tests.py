@@ -232,5 +232,13 @@ _ask_mock("rabbit", "最近有發生什麼不尋常的事嗎？")
 mock_confs = engine.build_notes_rule(tr_mock_all)["conflicts"]
 check("全離線模式(Mock) 順利構成全部 6 組核心矛盾", len(mock_confs) == 6, f"got {len(mock_confs)}: {mock_confs}")
 
+# 14. 回歸測試：兔子與猴子 1 條線索防早洩護欄（即使 LLM 違規自爆也會被攔截）
+st_r_one = engine.analyze("rabbit", ["鎮長提到你的巡邏車21:15不在門口"])
+check("兔子 1 條線索(21:15不在門口) 維持 waver 不認罪", st_r_one["phase"] == "waver" and st_r_one["evidence"] == ["F"], str(st_r_one))
+st_m_one = engine.analyze("monkey", ["企鵝20:40看到你扛大箱子"])
+check("猴子 1 條線索(20:40大箱子) 維持 waver 不認罪", st_m_one["phase"] == "waver" and st_m_one["evidence"] == ["A"], str(st_m_one))
+check("防早洩正則命中兔子違規認罪", bool(engine.EARLY_CONFESS_LEAK.search("其實我把巡邏車開往河邊反方向幫猴子把風放水，打算賣掉平分")))
+check("防早洩正則命中猴子違規認罪", bool(engine.EARLY_CONFESS_LEAK.search("好啦我認了，布丁藏在我家倉庫")))
+
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)
