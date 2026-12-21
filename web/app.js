@@ -758,8 +758,8 @@ function parseVerdict(raw) {
     score = Math.max(0, Math.min(100, parseInt(scoreMatch[1], 10)));
   }
 
-  // 3. 解析證據列表 (A, B, C, E, F, G)
-  const evOrder = ["A", "B", "C", "E", "F", "G"];
+  // 3. 解析證據列表（動態讀取 EVIDENCE_META 全部證據代號）
+  const evOrder = Object.keys(EVIDENCE_META);
   const evMap = {};
   evOrder.forEach(code => {
     evMap[code] = { code, label: EVIDENCE_META[code], valid: false, note: "" };
@@ -767,7 +767,7 @@ function parseVerdict(raw) {
 
   for (const line of lines) {
     const clean = stripMd(line);
-    const m = clean.match(/^([ABCEFG])(?:[\s　：:｜|]+)(.+)$/);
+    const m = clean.match(/^([ABCEFGKLHI])(?:[\s　：:｜|]+)(.+)$/);
     if (m) {
       const code = m[1];
       const rest = m[2].trim();
@@ -830,7 +830,7 @@ function renderVerdict(raw) {
     <div class="verdict-panel">
       <div class="verdict-hero">
         <div class="verdict-ending">${escapeHtml(data.ending)}</div>
-        <div class="verdict-grade">${data.grade}</div>
+        <div class="verdict-grade">${data.grade}<span class="verdict-score" style="font-size:0.42em;font-weight:600;margin-left:8px;opacity:0.88;vertical-align:middle;">${data.score} / 100</span></div>
       </div>
 
       <div class="verdict-section-title">證據檢核</div>
