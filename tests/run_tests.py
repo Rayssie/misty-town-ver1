@@ -199,5 +199,28 @@ tr_monkey_only = {
 v_no_acc_ev = engine.judge("monkey", "企鵝20:40看到猴子扛大箱子，貓頭鷹說鑰匙掛反，猴子還失言說在牌子旁邊。", tr_monkey_only, "rabbit")
 check("新版評分：只舉證猴子卻猜中兔子 → 共犯證據不足(非完美)", "共犯證據不足" in v_no_acc_ev and "75 / 100" in v_no_acc_ev, v_no_acc_ev)
 
+# 13. 回歸測試：異體字「燈光黯淡」+ 全離線模式 6 組矛盾端對端觸發
+tr_dim = {
+    "owl": [{"role": "user", "text": "請告訴我你今晚的行蹤"}, {"role": "char", "text": "……嗯。我一直在管理室。"}],
+    "turtle": [{"role": "user", "text": "最近有發生什麼不尋常的事嗎？"}, {"role": "char", "text": "今晚 21:10 發現管理室燈光黯淡，且門口未見兔子警察的巡邏車。"}],
+}
+check("異體字「燈光黯淡」觸發貓頭鷹 vs 烏龜矛盾", any("貓頭鷹" in c and "烏龜" in c for c in engine.build_notes_rule(tr_dim)["conflicts"]))
+
+tr_mock_all = {c: [] for c in engine.CHARS}
+def _ask_mock(c, q):
+    r = engine.chat(c, q, tr_mock_all[c], mode="mock")
+    tr_mock_all[c].extend([{"role": "user", "text": q}, {"role": "char", "text": r["reply"]}])
+
+_ask_mock("penguin", "最近有發生什麼不尋常的事嗎？")
+_ask_mock("monkey", "最近有發生什麼不尋常的事嗎？")
+_ask_mock("monkey", "鑰匙放哪？")
+_ask_mock("monkey", "鑰匙到底放哪？")
+_ask_mock("turtle", "最近有發生什麼不尋常的事嗎？")
+_ask_mock("owl", "你今晚行蹤呢？")
+_ask_mock("owl", "烏龜說管理室燈是暗的，你去哪了？")
+_ask_mock("rabbit", "最近有發生什麼不尋常的事嗎？")
+mock_confs = engine.build_notes_rule(tr_mock_all)["conflicts"]
+check("全離線模式(Mock) 順利構成全部 6 組核心矛盾", len(mock_confs) == 6, f"got {len(mock_confs)}: {mock_confs}")
+
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)

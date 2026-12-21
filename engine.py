@@ -233,7 +233,7 @@ def mock_reply(char, msg, st, paras):
                   "K": "那、那時候情況混亂嘛，我只是怕耽誤慶典才想快點結案啦！",
                   "M": "他亂咬人的啦！誰會信他！"}.get(ev, "……那、那是誤會啦！")
             return f"（耳朵微微抽動）{ex}交給我包準沒事啦！"
-        if re.search(r"巡邏|今晚|昨晚|\d{1,2}[:：]\d{2}|九點|哪裡|在哪|做什麼", msg):
+        if re.search(r"巡邏|今晚|昨晚|\d{1,2}[:：]\d{2}|九點|哪裡|在哪|做什麼", msg) or OPEN_CLUE_ASK.search(msg):
             return "（喀滋咬一口紅蘿蔔）我 21:00–21:30 整段時間都停在鎮公所門口巡邏呀，一步都沒離開，四周安靜得很！交給我包準沒事啦！"
         if re.search(r"結案|野貓|報警|兇手|是不是你", msg):
             return "（笑咪咪擺擺手）大概是野貓叼走的吧！慶典在即，草草結案就好，交給我包準沒事啦！"
@@ -253,7 +253,7 @@ def mock_reply(char, msg, st, paras):
             return "（拍胸脯）才不是我！相信我啦！你不如去查貓頭鷹，鑰匙是他管的耶！"
         if KEYASK.search(msg):
             return "（摸摸後腦勺）我哪知道鑰匙放哪啊！那又不是我的工作！"
-        if re.search(r"今晚|昨晚|哪裡|幾點|在哪|\d{1,2}[:：]\d{2}|九點|八點|七點|做什麼", msg):
+        if re.search(r"今晚|昨晚|哪裡|幾點|在哪|\d{1,2}[:：]\d{2}|九點|八點|七點|做什麼", msg) or OPEN_CLUE_ASK.search(msg):
             return "（拍胸脯）相信我啦！我送完貨 19:00 就回家睡覺了，整晚都沒出門！"
         if re.search(r"錢|租金|缺", msg):
             return "（眼神飄開）我最近手頭是有點緊，但跟布丁沒關係好不好！"
@@ -585,7 +585,7 @@ def build_notes_rule(transcripts):
         conf.append("⚠️ 矛盾：[[猴子]]說「19:00 回家睡覺」 vs [[企鵝]]說「20:40 看到猴子扛大箱子走向鎮公所後門」。")
     if "不知道鑰匙" in ans["monkey"].replace("哪知道", "不知道") and "牌子旁邊" in ans["monkey"]:
         conf.append("⚠️ 矛盾：[[猴子]]先說不知道鑰匙放哪，後來失言「就掛在管理室那塊牌子旁邊」。")
-    if "一直在管理室" in ans["owl"] and "暗" in ans["turtle"]:
+    if "一直在管理室" in ans["owl"] and bool(re.search(r"暗|黯|漆黑|沒開燈|沒亮", ans["turtle"])):
         conf.append("⚠️ 矛盾：[[貓頭鷹]]說一直在管理室 vs [[烏龜]]說 21:10 管理室燈是暗的。")
     if "一直在管理室" in ans["owl"] and "河邊" in ans["owl"]:
         conf.append("⚠️ 矛盾：[[貓頭鷹]]前後不一致（先說一直在管理室，後承認去河邊）。")
@@ -603,7 +603,7 @@ def build_notes_rule(transcripts):
         clues.append("上週[[猴子]]問過[[烏龜]]鑰匙放哪（單一來源）")
     if "掛反" in ans["owl"]:
         clues.append("管理室鑰匙牌被掛反（[[貓頭鷹]]）")
-    if "暗" in ans["turtle"]:
+    if bool(re.search(r"暗|黯|漆黑|沒開燈|沒亮", ans["turtle"])):
         clues.append("21:10 管理室燈是暗的（[[烏龜]]）")
     if "巡邏車" in ans["turtle"]:
         clues.append("21:10 鎮公所門口沒看到[[兔子警察]]的巡邏車（[[烏龜]]）")
@@ -666,7 +666,18 @@ def build_notes(transcripts):
                     "next_questions": nq,
                 }
 
-        conflicts = [str(x).strip() for x in (obj.get("conflicts") or []) if str(x).strip()] or rule_data["conflicts"]
+        conflicts = [str(x).strip() for x in (obj.get("conflicts") or []) if str(x).strip()]
+        # 依角色對去重補齊：若規則已偵測到明確矛盾但 LLM 漏抓，自動補上
+        def _pair_sig(text):
+            return frozenset(n for n in ("企鵝", "貓頭鷹", "猴子", "烏龜", "兔子") if n in text)
+        existing_sigs = {_pair_sig(c) for c in conflicts}
+        for rc in rule_data["conflicts"]:
+            sig = _pair_sig(rc)
+            if sig and sig not in existing_sigs:
+                conflicts.append(rc)
+                existing_sigs.add(sig)
+        if not conflicts:
+            conflicts = rule_data["conflicts"]
         clues = [str(x).strip() for x in (obj.get("clues") or []) if str(x).strip()] or rule_data["clues"]
         next_steps = [str(x).strip() for x in (obj.get("nextSteps") or []) if str(x).strip()] or rule_data["nextSteps"]
 
