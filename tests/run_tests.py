@@ -183,5 +183,21 @@ for c in engine.CHARS:
     check(f"全角色護欄({c} Mock) 不含「」", "「" not in rep_mock and "」" not in rep_mock, rep_mock)
 check("偵探筆記保留「」引述", "「" in str(engine.build_notes_rule(tr_zh)))
 
+# 12. 回歸測試：新版分軌評分標準（1.A + 2.A + 3.A）
+tr_confess = {
+    "monkey": [{"role": "user", "text": "認罪吧"}, {"role": "char", "text": "好啦我認了，欠租金偷布丁藏在自家倉庫"}],
+    "rabbit": [{"role": "user", "text": "認罪吧"}, {"role": "char", "text": "好吧我認了，幫猴子放風打算運去鄰鎮變賣平分"}],
+}
+v_hi = engine.judge("monkey", "猴子已經認罪藏在自家倉庫，兔子警察也承認幫忙放風打算運去鄰鎮變賣平分。", tr_confess, "rabbit")
+check("新版評分：雙認罪 H+I → 完美結局且 90 分", "完美結局" in v_hi and "90 / 100" in v_hi, v_hi)
+
+tr_monkey_only = {
+    "penguin": [{"role": "user", "text": "看到什麼"}, {"role": "char", "text": "20:40 看到猴子扛大箱子走向後門"}],
+    "owl": [{"role": "user", "text": "異狀"}, {"role": "char", "text": "鑰匙牌子被掛反了"}],
+    "monkey": [{"role": "user", "text": "鑰匙"}, {"role": "char", "text": "就掛在管理室那塊牌子旁邊"}],
+}
+v_no_acc_ev = engine.judge("monkey", "企鵝20:40看到猴子扛大箱子，貓頭鷹說鑰匙掛反，猴子還失言說在牌子旁邊。", tr_monkey_only, "rabbit")
+check("新版評分：只舉證猴子卻猜中兔子 → 共犯證據不足(非完美)", "共犯證據不足" in v_no_acc_ev and "75 / 100" in v_no_acc_ev, v_no_acc_ev)
+
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)

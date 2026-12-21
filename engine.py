@@ -699,21 +699,42 @@ def judge(suspect, reason, transcripts, accomplice=""):
         "B": ("烏龜：猴子問過鑰匙／兔子打圓場", bool(EV["B"].search(reason)) and "上週" in ans["turtle"]),
         "C": ("鑰匙掛反／後門微開", bool(EV["C"].search(reason)) and "掛反" in ans["owl"]),
         "E": ("猴子失言知道鑰匙位置", bool(re.search(r"牌子旁|失言|說溜", reason)) and "牌子旁邊" in ans["monkey"]),
-        "F": ("兔子巡邏車不在場／急著結案", bool(EV["F"].search(reason)) and ("巡邏車" in ans["turtle"] or "巡邏" in ans["rabbit"])),
+        "L": ("猴子 19:00 回家說謊矛盾", bool(EV["L"].search(reason)) and "19:00" in ans["monkey"]),
+        "F": ("兔子 21:10 門口巡邏車不在場", bool(EV["F"].search(reason)) and ("巡邏車" in ans["turtle"] or "巡邏" in ans["rabbit"])),
         "G": ("貓頭鷹 21:15 河邊目擊兔子巡邏車", bool(EV["G"].search(reason)) and "河邊" in ans["owl"] and "巡邏車" in ans["owl"]),
+        "K": ("兔子 22:00 急著推給野貓草草結案", bool(EV["K"].search(reason)) and ("草草結案" in ans["turtle"] or "野貓" in ans["rabbit"])),
+        "H": ("猴子認罪並交代藏在自家倉庫", bool(re.search(r"猴子.{0,10}(認罪|承認|招供|坦承|倉庫)|藏在.{0,4}倉庫|欠.{0,4}租金", reason)) and bool(re.search(r"認了|倉庫|租金", ans["monkey"]))),
+        "I": ("兔子認罪並交代放風／鄰鎮變賣平分", bool(re.search(r"兔子.{0,10}(認罪|承認|招供|坦承|放風|把風|合謀)|放風|把風|鄰鎮.{0,4}賣|平分", reason)) and bool(re.search(r"認了|放風|鄰鎮|平分", ans["rabbit"]))),
     }
-    n = sum(v[1] for v in got.values())
+    m_evs = [k for k in ("A", "B", "C", "E", "L", "H") if got[k][1]]
+    r_evs = [k for k in ("F", "G", "K", "B", "I") if got[k][1]]
+    all_valid = set(m_evs) | set(r_evs)
+    n = len(all_valid)
     ok = suspect == "monkey"
     got_acc = accomplice == "rabbit"
-    score = (35 if ok else 0) + (15 if ok and got_acc else 0) + min(n, 3) * 12 + (14 if n >= 2 and len(reason) >= 25 else 7 if n >= 1 else 0)
+
+    m_pts = min(20, (15 if "H" in m_evs else 0) + sum(10 for k in m_evs if k != "H"))
+    r_pts = min(20, (15 if "I" in r_evs else 0) + sum(10 for k in r_evs if k != "I"))
+    if m_evs and r_evs and len(reason) >= 25:
+        logic_pts = 15
+    elif n >= 2 and len(reason) >= 25:
+        logic_pts = 10
+    elif n >= 1:
+        logic_pts = 5
+    else:
+        logic_pts = 0
+
+    score = (30 if ok else 0) + (15 if ok and got_acc else 0) + m_pts + r_pts + logic_pts
     if not ok and EV["D"].search(reason):
         score = max(0, score - 10)
     if not ok:
-        score = min(score, 40)
+        score = min(score, 35)
         end = "❌ 失敗：抓錯主謀了"
-    elif n >= 3 and got_acc:
+    elif got_acc and m_evs and r_evs and (n >= 3 or ("H" in m_evs and "I" in r_evs)):
         end = "🏆 完美結局（一網打盡）"
-    elif n >= 3:
+    elif got_acc and n >= 2:
+        end = "🥈 破案（共犯證據不足）"
+    elif n >= 2:
         end = "🥈 破案（漏網共犯）"
     elif n >= 1:
         end = "🥈 勉強破案"
@@ -727,5 +748,5 @@ def judge(suspect, reason, transcripts, accomplice=""):
               "主謀是猴子、共犯是兔子警察：猴子欠攤位租金，20:40 扛箱子到後門，21:00–21:30 兔子警察故意開走巡邏車幫忙放風，21:15 猴子偷走布丁藏在自家倉庫，計畫明天清晨由兔子開巡邏車運去鄰鎮變賣平分。"]
     if not ok:
         lines.append(f"{NAMES.get(suspect, suspect)}並非主謀（企鵝只偷嚐一口、貓頭鷹離崗看夜景、烏龜謊稱展示盤）。")
-    lines += ["", "> 偵探評語：" + ("太厲害了，主謀跟共犯一網打盡，迷霧鎮感謝你！" if n >= 3 and ok and got_acc else "抓到關鍵線索了，再多交叉比對看看有沒有漏網共犯！")]
+    lines += ["", "> 偵探評語：" + ("太厲害了，主謀跟共犯一網打盡，迷霧鎮感謝你！" if end.startswith("🏆") else "抓到關鍵線索了，再多交叉比對看看有沒有漏網共犯！")]
     return "\n".join(lines)
