@@ -405,7 +405,8 @@ def chat(char, message, history, mode="auto", other_confessed=False):
     if char == "rabbit":
         if not other_confessed and st["phase"] == "deny" and re.search(r"同伴|同夥|共犯|搭檔", message) and "猴子" not in message:
             reply = "（笑咪咪擺擺手）哎呀哎呀，我和鎮上每個人交情都很好，你誤會了甚麼嗎？"
-        reply = reply.replace("「", "").replace("」", "")
+    # 全角色統一輸出護欄：徹底移除角色對話中的「」，偵探筆記不受影響
+    reply = reply.replace("「", "").replace("」", "")
     return {"reply": reply, "engine": engine, "state": st, "dst": new_tags, "retrieved": [f"【{c}】{t}" for c, t in hits]}
 
 

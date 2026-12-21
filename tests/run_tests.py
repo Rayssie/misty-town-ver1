@@ -177,5 +177,11 @@ tr_two_stage = {
 rn = engine.build_notes_rule(tr_two_stage)
 check("build_notes_rule 兩階段計算：兔子狀態為已認罪", rn["chars"]["rabbit"]["status"] == "已認罪", str(rn["chars"]["rabbit"]))
 
+# 11. 回歸測試：全角色對話框 0 出現「」（LLM 與 Mock），偵探筆記保留「」
+for c in engine.CHARS:
+    rep_mock = engine.chat(c, "最近有發生什麼不尋常的事嗎？", [], mode="mock")["reply"]
+    check(f"全角色護欄({c} Mock) 不含「」", "「" not in rep_mock and "」" not in rep_mock, rep_mock)
+check("偵探筆記保留「」引述", "「" in str(engine.build_notes_rule(tr_zh)))
+
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)
