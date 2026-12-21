@@ -401,7 +401,25 @@ def chat(char, message, history, mode="auto", other_confessed=False):
             if char in SECRET_TOPIC and SECRET_TOPIC[char][0].search(message):
                 new_tags = [t for t in new_tags if t != "topic=1"]
             if new_tags:
+                prev_phase, prev_open = st["phase"], st["open"]
                 st = analyze(char, user_msgs, sem_tags + new_tags, other_confessed=other_confessed)
+                upgraded = (
+                    (char in ("monkey", "rabbit") and prev_phase != "collapse" and st["phase"] == "collapse") or
+                    (char not in ("monkey", "rabbit") and not prev_open and st["open"])
+                )
+                if upgraded:
+                    # 狀態於本回合因 LLM DST 標記升級（collapse 或 open）：立即帶入【秘密】補發坦白／認罪回覆
+                    allowed = list(paras_all)
+                    ctx2 = "\n".join(f"【{c}】{t}" for c, t in allowed)
+                    turns[-1] = {"role": "user", "parts": [{"text":
+                        f"[角色知識]\n{ctx2}\n\n[遊戲狀態]\n{state_text(char, st, other_confessed=other_confessed, key_time_asked=key_time_asked)}\n\n[玩家提問]\n{message}"}]}
+                    try:
+                        raw2 = call_gemini(load_agent(char), turns)
+                        _, reply2 = parse_dst(raw2)
+                        if reply2:
+                            reply = reply2
+                    except Exception:
+                        reply = mock_reply(char, message, st, allowed)
             engine = "llm"
         except Exception as e:  # 失敗退回離線模式
             reply, engine = None, f"mock(llm失敗:{type(e).__name__})"

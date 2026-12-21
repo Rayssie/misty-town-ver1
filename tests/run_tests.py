@@ -240,5 +240,15 @@ check("猴子 1 條線索(20:40大箱子) 維持 waver 不認罪", st_m_one["pha
 check("防早洩正則命中兔子違規認罪", bool(engine.EARLY_CONFESS_LEAK.search("其實我把巡邏車開往河邊反方向幫猴子把風放水，打算賣掉平分")))
 check("防早洩正則命中猴子違規認罪", bool(engine.EARLY_CONFESS_LEAK.search("好啦我認了，布丁藏在我家倉庫")))
 
+# 15. 回歸測試：猴子與兔子 2 條線索分輪與同輪皆必進 collapse
+st_m_two_sep = engine.analyze("monkey", ["企鵝20:40看到你扛大箱子", "烏龜說你上週問過鑰匙放哪"])
+check("猴子 2 條線索(分輪 A+B) → collapse", st_m_two_sep["phase"] == "collapse", str(st_m_two_sep))
+st_m_two_same = engine.analyze("monkey", ["企鵝20:40看到你扛大箱子，而且烏龜說你上週問過鑰匙"])
+check("猴子 2 條線索(同輪 A+B) → collapse", st_m_two_same["phase"] == "collapse", str(st_m_two_same))
+st_r_two_sep = engine.analyze("rabbit", ["鎮長提到你的巡邏車21:15不在門口", "貓頭鷹21:15在河邊看到你的巡邏車"])
+check("兔子 2 條線索(分輪 F+G) → collapse", st_r_two_sep["phase"] == "collapse", str(st_r_two_sep))
+st_r_two_same = engine.analyze("rabbit", ["鎮長說門口沒看到巡邏車，貓頭鷹21:15還在河邊看到你的巡邏車"])
+check("兔子 2 條線索(同輪 F+G) → collapse", st_r_two_same["phase"] == "collapse", str(st_r_two_same))
+
 print(f"\n{sum(res)}/{len(res)} 通過")
 sys.exit(0 if all(res) else 1)
